@@ -1,0 +1,8 @@
+.venv/
+build/
+__pycache__/
+*.pyc
+.pytest_cache/
+results/work/
+*.dSYM/
+.DS_Store

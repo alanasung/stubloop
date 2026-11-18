@@ -1,0 +1,117 @@
+/* Runtime linked into every corpus target: edge coverage, comparison logging
+ * for sentinel-derived operands, and ground-truth planted-bug markers. */
+#include "covrt.h"
+
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+#define MAX_CMP_EVENTS 512
+
+static struct cov_header fallback_header;
+static struct cov_header *header = &fallback_header;
+static uint8_t *hits;
+static int trace_fd = -1;
+static int cmp_events;
+static uint32_t guard_count;
+
+static void map_init(void) {
+    static int done;
+    if (done)
+        return;
+    done = 1;
+    const char *cov_path = getenv("STUBLOOP_COV");
+    if (cov_path) {
+        int fd = open(cov_path, O_RDWR);
+        if (fd >= 0) {
+            void *mem = mmap(NULL, COV_MAP_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+            close(fd);
+            if (mem != MAP_FAILED) {
+                header = mem;
+                hits = (uint8_t *)mem + COV_HITS_OFFSET;
+                header->magic = COV_MAGIC;
+            }
+        }
+    }
+    const char *trace_path = getenv("STUBLOOP_TRACE");
+    if (trace_path)
+        trace_fd = open(trace_path, O_WRONLY | O_APPEND | O_CREAT, 0644);
+}
+
+void __sanitizer_cov_trace_pc_guard_init(uint32_t *start, uint32_t *stop) {
+    map_init();
+    if (start == stop || *start)
+        return;
+    for (uint32_t *g = start; g < stop; g++)
+        *g = ++guard_count;
+    header->guards = guard_count;
+}
+
+void __sanitizer_cov_trace_pc_guard(uint32_t *guard) {
+    uint32_t id = *guard;
+    if (hits && id && id <= COV_MAX_GUARDS)
+        hits[id - 1] = 1;
+}
+
+void fw_bug_enter(int id) { header->bug_site = id; }
+void fw_bug_exit(void) { header->bug_site = 0; }
+
+/* Sentinel bytes are 0x80 | offset, so a multi-byte operand built from them
+ * shows consecutive byte values in either byte order. */
+static int looks_sentinel(uint64_t value, int width) {
+    int ascending = 1, descending = 1;
+    for (int i = 0; i < width; i++) {
+        uint8_t byte = (uint8_t)(value >> (8 * i));
+        if (byte < 0x80)
+            return 0;
+        if (i) {
+            uint8_t prev = (uint8_t)(value >> (8 * (i - 1)));
+            ascending &= byte == (uint8_t)(prev + 1);
+            descending &= byte == (uint8_t)(prev - 1);
+        }
+    }
+    return ascending || descending;
+}
+
+static void log_cmp(int width, char kind, uint64_t expected, uint64_t observed) {
+    if (trace_fd < 0 || cmp_events >= MAX_CMP_EVENTS)
+        return;
+    cmp_events++;
+    char line[80];
+    int n = snprintf(line, sizeof line, "cmp\t%d\t%c\t%llx\t%llx\n", width, kind,
+                     (unsigned long long)expected, (unsigned long long)observed);
+    if (write(trace_fd, line, (size_t)n) < 0)
+        trace_fd = -1;
+}
+
+static void const_cmp(int width, uint64_t constant, uint64_t value) {
+    if (looks_sentinel(value, width))
+        log_cmp(width, 'c', constant, value);
+}
+
+/* Variable-to-variable comparisons reveal computed values such as checksums.
+ * Single bytes are skipped: too many unrelated values match at that width. */
+static void var_cmp(int width, uint64_t a, uint64_t b) {
+    if (width < 2)
+        return;
+    if (looks_sentinel(a, width))
+        log_cmp(width, 'v', b, a);
+    else if (looks_sentinel(b, width))
+        log_cmp(width, 'v', a, b);
+}
+
+void __sanitizer_cov_trace_const_cmp1(uint8_t c, uint8_t v) { const_cmp(1, c, v); }
+void __sanitizer_cov_trace_const_cmp2(uint16_t c, uint16_t v) { const_cmp(2, c, v); }
+void __sanitizer_cov_trace_const_cmp4(uint32_t c, uint32_t v) { const_cmp(4, c, v); }
+void __sanitizer_cov_trace_const_cmp8(uint64_t c, uint64_t v) { const_cmp(8, c, v); }
+void __sanitizer_cov_trace_cmp1(uint8_t a, uint8_t b) { var_cmp(1, a, b); }
+void __sanitizer_cov_trace_cmp2(uint16_t a, uint16_t b) { var_cmp(2, a, b); }
+void __sanitizer_cov_trace_cmp4(uint32_t a, uint32_t b) { var_cmp(4, a, b); }
+void __sanitizer_cov_trace_cmp8(uint64_t a, uint64_t b) { var_cmp(8, a, b); }
+
+void __sanitizer_cov_trace_switch(uint64_t value, uint64_t *cases) {
+    if (cases[0])
+        const_cmp((int)(cases[1] / 8), cases[2], value);
+}
