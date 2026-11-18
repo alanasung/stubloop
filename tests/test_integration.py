@@ -25,6 +25,20 @@ def test_reproducer_triggers_exactly_its_planted_bug(tmp_path, name, bug):
     assert result.crashed and result.bug_site == bug
 
 
+def test_double_delete_is_attributed_to_the_dangling_pointer_bug(tmp_path):
+    executor = Executor(SERVICES["nvramd"], MANUAL_PLANS["nvramd"](), tmp_path / "exec")
+    result = executor.run(b"SET a b\nDEL a\nDEL a\n")
+    executor.close()
+    assert result.crashed and result.bug_site == 202
+
+
+def test_exit_before_input_point_is_not_reported_as_timeout(tmp_path):
+    executor = Executor(SERVICES["nvramd"], Plan(), tmp_path / "exec")
+    results = [executor.run(b"PING\n") for _ in range(10)]
+    executor.close()
+    assert not any(r.timed_out or r.crashed for r in results)
+
+
 @pytest.mark.parametrize("name", SERVICES)
 def test_seeds_are_benign_under_manual_stubs(tmp_path, name):
     executor = Executor(SERVICES[name], MANUAL_PLANS[name](), tmp_path / "exec")

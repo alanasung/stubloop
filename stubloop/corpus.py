@@ -51,7 +51,7 @@ SERVICES: dict[str, Service] = {s.name: s for s in [
         expect=b"PONG",
         seeds=(b"PING\n", b"SET wan_ip 10.0.0.1\nGET wan_ip\nDEL wan_ip\n", b"IDX 1\nGET a\n"),
         bugs={201: "heap overflow in SET value copy",
-              202: "use-after-free: GET after DEL",
+              202: "dangling value pointer after DEL (use-after-free, double free)",
               203: "off-by-one global read in IDX"},
         reproducers={
             201: b"SET key " + b"V" * 80 + b"\n",

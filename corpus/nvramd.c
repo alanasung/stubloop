@@ -79,8 +79,8 @@ static void cmd_get(int fd, const char *key) {
 
 static void cmd_del(int fd, const char *key) {
     struct entry *e = find_entry(key);
-    if (e)
-        free(e->value); /* the dangling pointer is what GET later trips over */
+    if (e) /* the pointer is left dangling, so a later GET or DEL misuses it */
+        PLANTED(202, free(e->value));
     fw_send(fd, e ? "OK\n" : "ERR missing\n");
 }
 

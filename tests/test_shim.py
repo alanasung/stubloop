@@ -35,7 +35,7 @@ def test_stubbed_device_resolves_inside_sandbox(tmp_path):
 
 
 def test_virtual_prefix_never_reaches_host_files(tmp_path):
-    # /etc/fw/ is virtual: even a host path of that name must resolve only in the sandbox.
+    # /proc is virtual: a host file of that name must never be opened, even on Linux.
     proc, events, _ = run_probe(tmp_path, Plan(), "open", "/proc/cpuinfo")
     assert "fd_ok=0" in proc.stdout and "fs_miss" in kinds(events)
 

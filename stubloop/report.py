@@ -38,9 +38,9 @@ def plot_health(results: dict, path: Path) -> None:
         xs = [h["iteration"] for h in history]
         ys = [h["score"] for h in history]
         _style(ax)
-        ax.plot(xs, ys, color=CONFIG_COLORS["unrehosted"], linewidth=2, zorder=2)
         kept = [(x, y) for x, y, h in zip(xs, ys, history) if h["accepted"]]
         dropped = [(x, y) for x, y, h in zip(xs, ys, history) if not h["accepted"]]
+        ax.plot(*zip(*kept), color=CONFIG_COLORS["unrehosted"], linewidth=2, zorder=2)
         ax.scatter(*zip(*kept), s=22, color=CONFIG_COLORS["unrehosted"], edgecolor=SURFACE,
                    linewidth=1, zorder=3, label="Kept")
         if dropped:
@@ -106,6 +106,17 @@ def render_tables(results: dict) -> str:
     totals = results["totals"]
     cells = [f"{totals[c]['bugs_found_any_trial']} of {totals['planted_bugs']}" for c in CONFIG_COLORS]
     lines.append("| **Total bugs** | " + " | ".join(cells) + " |")
+    found = {c: sorted(b for row in results["fuzzing"].values() for b in row[c]["bugs_found_any_trial"])
+             for c in CONFIG_COLORS}
+    planted = sorted(b for row in results["fuzzing"].values() for b in row["bug_ids"])
+    missed = [b for b in planted if b not in found["auto"] and b not in found["manual"]]
+    replay = results["reproducer_replay"]
+    lines += ["", f"Bug ids found by auto: {found['auto']}; by manual stubs: {found['manual']}; "
+              f"by neither within this budget: {missed}.",
+              f"Saved crash inputs that re-triggered the same bug on replay: "
+              f"{replay['confirmed']} of {replay['replayed']}. "
+              f"Crashes not attributed to a planted bug: {totals['unattributed_crashes']}. "
+              f"Total evaluation time: {meta['eval_seconds']:.0f} s."]
     return "\n".join(lines)
 
 

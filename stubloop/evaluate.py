@@ -6,6 +6,7 @@ import json
 import multiprocessing
 import os
 import platform
+import shutil
 import statistics
 import subprocess
 import time
@@ -79,7 +80,7 @@ def replay_reproducers(campaigns: list[CampaignResult], plans: dict) -> dict:
 def aggregate(campaigns: list[CampaignResult]) -> tuple[dict, dict]:
     fuzzing: dict = {}
     for name, service in SERVICES.items():
-        fuzzing[name] = {"planted_bugs": len(service.bugs)}
+        fuzzing[name] = {"planted_bugs": len(service.bugs), "bug_ids": sorted(service.bugs)}
         for config in CONFIGS:
             runs = sorted((c for c in campaigns if c.service == name and c.config == config),
                           key=lambda c: c.seed)
@@ -95,7 +96,8 @@ def aggregate(campaigns: list[CampaignResult]) -> tuple[dict, dict]:
                 "timeouts": sum(c.timeouts for c in runs),
                 "trials": [c.to_json() for c in runs],
             }
-    totals: dict = {"planted_bugs": TOTAL_BUGS}
+    totals: dict = {"planted_bugs": TOTAL_BUGS,
+                    "unattributed_crashes": sum(c.unattributed_crashes for c in campaigns)}
     for config in CONFIGS:
         totals[config] = {
             "bugs_found_any_trial": sum(len(fuzzing[n][config]["bugs_found_any_trial"]) for n in SERVICES),
@@ -107,13 +109,14 @@ def aggregate(campaigns: list[CampaignResult]) -> tuple[dict, dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--execs", type=int, default=1500, help="executions per fuzzing campaign")
+    parser.add_argument("--execs", type=int, default=1200, help="executions per fuzzing campaign")
     parser.add_argument("--trials", type=int, default=3, help="independent campaigns per configuration")
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     parser.add_argument("--target", type=float, default=DEFAULT_TARGET, help="health target")
     args = parser.parse_args()
 
     started = time.monotonic()
+    shutil.rmtree(RESULTS / "crashes", ignore_errors=True)  # only this run's reproducers may remain
     rehosting, plans = rehost_all(args.target)
     jobs = [(name, config, plans[name][config], trial, args.execs)
             for name in SERVICES for config in CONFIGS for trial in range(args.trials)]

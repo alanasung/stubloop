@@ -95,10 +95,14 @@ class Executor:
             self._server = proc
             self._startup_edges = self._edges()
             return None
-        timed_out = proc.poll() is None
-        if timed_out:
+        # The status pipe closes slightly before the process can be reaped.
+        timed_out = False
+        try:
+            code = proc.wait(timeout=EXEC_TIMEOUT_S)
+        except subprocess.TimeoutExpired:
             proc.kill()
-        code = proc.wait()
+            code = proc.wait()
+            timed_out = True
         os.close(ctl_w)
         os.close(status_r)
         crashed = not timed_out and (code == ASAN_EXIT_CODE or code < 0)
