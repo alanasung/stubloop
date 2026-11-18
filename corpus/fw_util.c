@@ -33,6 +33,14 @@ ssize_t fw_recv_request(int fd, char *buf, size_t cap) {
     return n;
 }
 
+volatile unsigned char fw_consume_sink;
+
+void fw_consume(const void *data, size_t len) {
+    const unsigned char *bytes = data;
+    for (size_t i = 0; i < len; i++)
+        fw_consume_sink = bytes[i];
+}
+
 void fw_send(int fd, const char *text) {
     if (send(fd, text, strlen(text), 0) < 0)
         perror("send");

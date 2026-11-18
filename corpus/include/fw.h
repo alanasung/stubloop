@@ -34,4 +34,6 @@ void fw_fatal(const char *message) __attribute__((noreturn));
 int fw_tcp_listen(int port);
 ssize_t fw_recv_request(int fd, char *buf, size_t cap);
 void fw_send(int fd, const char *text);
+/* Opaque sink that keeps the optimizer from deleting writes to local buffers. */
+void fw_consume(const void *data, size_t len);
 #endif

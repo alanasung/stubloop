@@ -66,6 +66,7 @@ static void cmd_write(int fd, const char *hex) {
         count++;
         hex += 2;
     }
+    fw_consume(decoded, count < sizeof decoded ? count : sizeof decoded);
     char reply[32];
     snprintf(reply, sizeof reply, "WROTE %zu\n", count);
     fw_send(fd, reply);

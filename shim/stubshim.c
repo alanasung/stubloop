@@ -18,6 +18,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "fw.h"
@@ -88,6 +89,8 @@ static int desock_enabled, desock_used;
 static uint8_t input_buf[4096];
 static size_t input_len, input_pos;
 static int have_input;
+static const char *input_path;
+static int forkserver_ctl = -1, forkserver_status = -1;
 
 static size_t sl_len(const char *s) {
     size_t n = 0;
@@ -175,6 +178,8 @@ static int hex_digit(char c) {
         return c - '0';
     if (c >= 'a' && c <= 'f')
         return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
     return -1;
 }
 
@@ -300,11 +305,49 @@ static void shim_init(void) {
     const char *plan_path = getenv("STUBLOOP_PLAN");
     if (plan_path)
         load_plan(plan_path);
-    const char *input_path = getenv("STUBLOOP_INPUT");
+    input_path = getenv("STUBLOOP_INPUT");
     if (input_path)
         load_input(input_path);
+    const char *ctl = getenv("STUBLOOP_FORKSRV_CTL"), *status = getenv("STUBLOOP_FORKSRV_STATUS");
+    if (ctl && status) {
+        forkserver_ctl = atoi(ctl);
+        forkserver_status = atoi(status);
+    }
     fuzz_device = getenv("STUBLOOP_FUZZ_DEVICE");
     desock_enabled = have_input && !fuzz_device;
+}
+
+/* Called where the service first consumes input. Hardware bring-up has finished
+ * by then, so each execution forks from an already-initialised process. Returns
+ * only in a child, which picks up the current input file. */
+static void forkserver_enter(void) {
+    static int entered;
+    if (entered || forkserver_ctl < 0)
+        return;
+    entered = 1;
+    if (REAL(write)(forkserver_status, "HELO", 4) != 4)
+        _exit(111);
+    for (;;) {
+        uint32_t command;
+        if (REAL(read)(forkserver_ctl, &command, sizeof command) != sizeof command)
+            _exit(0);
+        pid_t child = fork();
+        if (child < 0)
+            _exit(111);
+        if (child == 0) {
+            REAL(close)(forkserver_ctl);
+            REAL(close)(forkserver_status);
+            load_input(input_path);
+            return;
+        }
+        int32_t pid_value = (int32_t)child, wait_status = 0;
+        if (REAL(write)(forkserver_status, &pid_value, sizeof pid_value) != sizeof pid_value)
+            _exit(111);
+        if (waitpid(child, &wait_status, 0) < 0)
+            _exit(111);
+        if (REAL(write)(forkserver_status, &wait_status, sizeof wait_status) != sizeof wait_status)
+            _exit(111);
+    }
 }
 
 /* --- Path virtualisation. --- */
@@ -468,6 +511,7 @@ HOOK(ssize_t, read, int fd, void *buf, size_t count) {
     if (!dev)
         return REAL(read)(fd, buf, count);
     if (fuzz_device && sl_eq(fuzz_device, dev->path)) {
+        forkserver_enter();
         if (input_pos >= input_len)
             _exit(0);
         size_t n = input_len - input_pos < count ? input_len - input_pos : count;
@@ -598,6 +642,7 @@ HOOK(int, accept, int fd, struct sockaddr *restrict addr, socklen_t *restrict le
     shim_init();
     if (!desock_enabled)
         return REAL(accept)(fd, addr, len);
+    forkserver_enter();
     if (desock_used)
         _exit(0);
     desock_used = 1;

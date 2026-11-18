@@ -56,8 +56,7 @@ static void set_name(const struct frame *f) {
     char name[16];
     size_t i = 0;
     PLANTED(303, while (i < sizeof f->payload && f->payload[i]) { name[i] = (char)f->payload[i]; i++; });
-    if (i < sizeof name)
-        name[i] = 0;
+    fw_consume(name, i < sizeof name ? i : sizeof name);
 }
 
 static void handle_frame(const struct frame *f) {

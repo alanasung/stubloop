@@ -8,6 +8,8 @@
 
 #include "fw.h"
 
+#define FLASH_SHADOW_MAX 4096u
+
 struct mtd_info {
     uint32_t type, flags, size, erasesize, writesize, oobsize;
 };
@@ -37,7 +39,7 @@ static void probe_flash(void) {
     if (info.size == 0 || info.erasesize == 0 || (info.erasesize & (info.erasesize - 1)) != 0 ||
         info.erasesize > info.size)
         fw_fatal("implausible flash geometry");
-    g_flash_size = info.size < (1u << 16) ? info.size : (1u << 16);
+    g_flash_size = info.size < FLASH_SHADOW_MAX ? info.size : FLASH_SHADOW_MAX;
     g_flash = calloc(1, g_flash_size);
 }
 
@@ -56,8 +58,8 @@ static void load_partitions(void) {
 }
 
 static void write_section(const struct section *s, const uint8_t *data, size_t available) {
-    /* 32-bit wraparound in this sum is the planted defect. */
-    if (s->offset + s->length > g_flash_size || s->length > available)
+    /* The planted defect: the offset is validated without adding the length. */
+    if (s->offset > g_flash_size || s->length > available)
         return;
     PLANTED(402, memcpy(g_flash + s->offset, data, s->length));
 }
@@ -79,7 +81,9 @@ static void handle_image(int fd, const uint8_t *buf, size_t len) {
     size_t remaining = len - sizeof h;
     unsigned loaded = 0;
     while (loaded < h.section_count && remaining >= sizeof(struct section)) {
-        PLANTED(401, memcpy(&table[loaded], cursor, sizeof(struct section)));
+        struct section entry;
+        memcpy(&entry, cursor, sizeof entry);
+        PLANTED(401, table[loaded] = entry);
         cursor += sizeof(struct section);
         remaining -= sizeof(struct section);
         loaded++;
