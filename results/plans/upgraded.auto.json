@@ -1,0 +1,21 @@
+{
+  "devices": [
+    "/dev/mtd0"
+  ],
+  "dirs": [],
+  "files": {
+    "/proc/mtd": "SL?f:/proc/mtd\n"
+  },
+  "ioctls": [
+    {
+      "data": {},
+      "fill": 1,
+      "path": "/dev/mtd0",
+      "request": 2149076225,
+      "result": 0,
+      "size": 24
+    }
+  ],
+  "nvram": {},
+  "reads": []
+}

@@ -1,0 +1,46 @@
+{
+  "devices": [
+    "/dev/sensor0"
+  ],
+  "dirs": [
+    "/var/fw"
+  ],
+  "files": {},
+  "ioctls": [
+    {
+      "data": {},
+      "fill": 0,
+      "path": "/dev/sensor0",
+      "request": 21250,
+      "result": 0,
+      "size": 0
+    },
+    {
+      "data": {
+        "0": 83,
+        "1": 78,
+        "2": 69,
+        "3": 83
+      },
+      "fill": 1,
+      "path": "/dev/sensor0",
+      "request": 2148291329,
+      "result": 0,
+      "size": 12
+    }
+  ],
+  "nvram": {},
+  "reads": [
+    {
+      "data": {
+        "0": 90,
+        "1": 165,
+        "2": 1
+      },
+      "fill": 1,
+      "path": "/dev/sensor0",
+      "result": 0,
+      "size": 0
+    }
+  ]
+}

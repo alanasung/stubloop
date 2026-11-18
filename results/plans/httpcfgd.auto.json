@@ -1,0 +1,27 @@
+{
+  "devices": [
+    "/dev/nvram",
+    "/dev/watchdog"
+  ],
+  "dirs": [],
+  "files": {
+    "/etc/fw/httpd.conf": "max_clients=10\nauth_realm=1\nSL?f:/etc/fw/httpd.conf\n"
+  },
+  "ioctls": [
+    {
+      "data": {},
+      "fill": 0,
+      "path": "/dev/watchdog",
+      "request": 3221509894,
+      "result": 0,
+      "size": 4
+    }
+  ],
+  "nvram": {
+    "auth_enable": "1",
+    "board_model": "FW-X100",
+    "fw_mode": "advanced",
+    "http_port": "8080"
+  },
+  "reads": []
+}

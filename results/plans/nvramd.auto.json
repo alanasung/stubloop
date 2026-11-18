@@ -1,0 +1,24 @@
+{
+  "devices": [
+    "/dev/nvram"
+  ],
+  "dirs": [],
+  "files": {},
+  "ioctls": [
+    {
+      "data": {
+        "0": 65,
+        "1": 82,
+        "2": 86,
+        "3": 78
+      },
+      "fill": 1,
+      "path": "/dev/nvram",
+      "request": 2148552193,
+      "result": 0,
+      "size": 16
+    }
+  ],
+  "nvram": {},
+  "reads": []
+}

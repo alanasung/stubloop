@@ -1,0 +1,34 @@
+{
+  "devices": [
+    "/dev/i2c-0"
+  ],
+  "dirs": [],
+  "files": {},
+  "ioctls": [
+    {
+      "data": {},
+      "fill": 0,
+      "path": "/dev/i2c-0",
+      "request": 18691,
+      "result": 0,
+      "size": 0
+    }
+  ],
+  "nvram": {},
+  "reads": [
+    {
+      "data": {
+        "0": 69,
+        "1": 69,
+        "4": 114,
+        "5": 154,
+        "6": 196,
+        "7": 48
+      },
+      "fill": 0,
+      "path": "/dev/i2c-0",
+      "result": 0,
+      "size": 0
+    }
+  ]
+}
