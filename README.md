@@ -32,8 +32,8 @@ crashing" is a weak signal of whether a rehosted service is usable for security 
    | Coverage | 30 | share of instrumented edges reached by a benign workload |
 
 4. **Fuzzing evaluation** (`stubloop/fuzz.py`). A coverage-guided mutational fuzzer with an
-   ASan-instrumented fork server runs in-process on localhost-free socketpairs or a stubbed device.
-   It compares three configurations with equal execution budgets: no stubs, stubs synthesized by
+   fork server feeds ASan-instrumented targets through a local socketpair or a stubbed device, so
+   no network traffic leaves the process. It compares three configurations with equal execution budgets: no stubs, stubs synthesized by
    the loop, and a hand-written stub set (`stubloop/manual.py`). The corpus has 13 planted
    memory-safety bugs. Crash inputs are reproducers only.
 
