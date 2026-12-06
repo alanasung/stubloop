@@ -47,6 +47,29 @@ def decode_sentinel(value: int, width: int) -> tuple[int, str] | None:
     return None
 
 
+MAX_SENTINEL_DELTA = 64  # must match shim/covrt.c
+
+
+def decode_near_sentinel(value: int, width: int) -> tuple[int, str, int] | None:
+    """Like decode_sentinel, but also accept an operand within a bounded distance of a sentinel.
+
+    Returns (offset, byte order, delta) with value == sentinel + delta modulo the width.
+    An exact match is preferred; single bytes only match exactly.
+    """
+    exact = decode_sentinel(value, width)
+    if exact:
+        return (*exact, 0)
+    if width < 2 or (value >> (8 * (width - 1))) & 0xFF < 0x80:
+        return None
+    mask = (1 << (8 * width)) - 1
+    for magnitude in range(1, MAX_SENTINEL_DELTA + 1):
+        for delta in (-magnitude, magnitude):
+            decoded = decode_sentinel((value - delta) & mask, width)
+            if decoded:
+                return (*decoded, delta)
+    return None
+
+
 def ioctl_output_size(request: int) -> int:
     """Output size encoded in a Linux-style _IOC request; 0 unless the read bit is set."""
     direction = request >> 30 & 3

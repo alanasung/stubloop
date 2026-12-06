@@ -66,7 +66,8 @@ def test_unrehosted_service_is_unhealthy_and_manual_stubs_serve(tmp_path, name):
 @pytest.mark.parametrize("name", SERVICES)
 def test_closed_loop_brings_service_to_serving_state(tmp_path, name):
     result = rehost(SERVICES[name], tmp_path / "loop")
-    assert result.best.started > 0 and result.best.serving > 0 and result.best.handled > 0
+    history = [i.to_json() for i in result.iterations]
+    assert result.best.started > 0 and result.best.serving > 0 and result.best.handled > 0, history
     assert result.iterations[0].health.score < result.best.score
 
 
@@ -82,3 +83,11 @@ def test_fuzzer_finds_a_planted_bug_and_is_reproducible_in_shape(tmp_path):
 def test_fuzzing_unrehosted_service_finds_nothing(tmp_path):
     result = run_campaign(SERVICES["nvramd"], Plan(), "unrehosted", tmp_path / "c", 40, seed=1)
     assert result.execs == 40 and not result.first_found and result.crashes == 0
+
+
+def test_loop_learns_capacity_and_partition_table_from_the_program(tmp_path):
+    nvramd = rehost(SERVICES["nvramd"], tmp_path / "nvramd")
+    info = nvramd.plan.ioctls[("/dev/nvram", 0x80104E01)]
+    assert info.field_value(8) == 16  # the largest slot count probe_device accepts
+    upgraded = rehost(SERVICES["upgraded"], tmp_path / "upgraded")
+    assert 'mtd0: 1 1 "firmware"' in upgraded.plan.files["/proc/mtd"]

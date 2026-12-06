@@ -22,6 +22,8 @@ class ByteTemplate:
     # Offsets learned from computed values (checksums). They go stale when any
     # other byte changes, so they are re-learned rather than kept.
     derived: set[int] = field(default_factory=set)
+    # Integer fields the program compared against a constant: offset -> (width, byte order).
+    fields: dict[int, tuple[int, str]] = field(default_factory=dict)
 
     def set_bytes(self, offset: int, raw: bytes, derived: bool = False) -> bool:
         changed = False
@@ -30,6 +32,10 @@ class ByteTemplate:
             self.data[offset + i] = byte
             (self.derived.add if derived else self.derived.discard)(offset + i)
         return changed
+
+    def field_value(self, offset: int) -> int:
+        width, order = self.fields[offset]
+        return int.from_bytes(bytes(self.data.get(offset + i, 0) for i in range(width)), order)
 
     def drop_derived(self) -> None:
         for offset in self.derived:

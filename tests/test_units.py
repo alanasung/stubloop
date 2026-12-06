@@ -9,8 +9,10 @@ from stubloop.manual import MANUAL_PLANS
 from stubloop.plan import FILL_ZERO, ByteTemplate, Plan
 from stubloop.report import BEGIN_MARK, END_MARK, update_readme
 from stubloop.runner import hardware_counts
-from stubloop.synth import FILE_SENTINEL, NVRAM_SENTINEL, alternatives, reactive_changes, value_candidates
-from stubloop.trace import Event, decode_sentinel, ioctl_output_size, parse_line
+from stubloop.synth import (FIELD_SENTINEL, FILE_SENTINEL, NVRAM_SENTINEL, BoundarySearch, alternatives,
+                            boundary_searches, field_token, line_from_format, reactive_changes,
+                            value_candidates)
+from stubloop.trace import Event, decode_near_sentinel, decode_sentinel, ioctl_output_size, parse_line
 
 
 def obs(**overrides):
@@ -158,3 +160,68 @@ def test_update_readme_replaces_only_marked_block(tmp_path):
     readme.write_text(f"before\n{BEGIN_MARK}\nold\n{END_MARK}\nafter\n")
     update_readme(readme, "new")
     assert readme.read_text() == f"before\n{BEGIN_MARK}\nnew\n{END_MARK}\nafter\n"
+
+
+@pytest.mark.parametrize("value,width,expected", [
+    (0x83828180, 4, (0, "little", 0)),
+    ((0x8B8A8988 - 17) & 0xFFFFFFFF, 4, (8, "little", -17)),
+    (0x8B8A8988 + 3, 4, (8, "little", 3)),
+    (0x8180 - 1, 2, (0, "little", -1)),
+    (0x80 - 1, 1, None),
+    (0x0001, 2, None),
+])
+def test_decode_near_sentinel(value, width, expected):
+    assert decode_near_sentinel(value, width) == expected
+
+
+def test_range_check_compiled_to_arithmetic_yields_the_field_value():
+    # `n == 0 || n > 16` compiled as `n - 17 > -17`: the comparison sees n - 17 and 0xffffffef.
+    plan = Plan(ioctls={("/dev/s", 0x1): ByteTemplate(size=16)})
+    operand = (0x8B8A8988 - 17) & 0xFFFFFFFF
+    apply_all([Event("serve", ("ioctl:/dev/s:1",)), Event("cmp", ("4", "c", "fffffff0", f"{operand:x}"))], plan)
+    template = plan.ioctls[("/dev/s", 1)]
+    assert template.data == {8: 1, 9: 0, 10: 0, 11: 0}
+    assert template.fields == {8: (4, "little")} and template.field_value(8) == 1
+
+
+def test_line_from_format_follows_literals_conversions_and_scan_sets():
+    assert line_from_format('mtd0: %x %x "%31[^"]"', lambda i: f"S{i}") == 'mtd0: 1 1 "S2"'
+    assert line_from_format("id%%%d\t%3c %*s%n.", lambda i: f"w{i}") == "id%1 xxx w2."
+    assert line_from_format("%[abc]", lambda i: "zz") == "a"
+
+
+def test_scanf_format_becomes_a_line_and_its_field_is_revealed_by_strcmp():
+    path, fmt = "/proc/mtd", 'mtd0: %x %x "%31[^"]"'
+    plan = Plan(files={path: f"{FILE_SENTINEL}{path}\n"})
+    apply_all([Event("scanf", (f"{FILE_SENTINEL}{path}\n", fmt))], plan)
+    token = field_token(path, fmt, 2)
+    assert token.startswith(FIELD_SENTINEL) and len(token) == 8
+    assert plan.files[path] == f'mtd0: 1 1 "{token}"\n{FILE_SENTINEL}{path}\n'
+    apply_all([Event("scmp", (token[:6], "firmware"))], plan)  # a field width may truncate it
+    assert plan.files[path] == f'mtd0: 1 1 "firmware"\n{FILE_SENTINEL}{path}\n'
+
+
+def run_search(search, accepts):
+    values = []
+    while (value := search.next_value()) is not None:
+        values.append(value)
+        search.record(value, accepts(value))
+    return values
+
+
+def test_boundary_search_finds_largest_accepted_value():
+    search = BoundarySearch("ioctl:/dev/s:1", 8, accepted=1)
+    assert run_search(search, lambda v: v <= 16) == [2, 4, 8, 16, 32, 24, 20, 18, 17]
+    assert search.accepted == 16
+
+
+def test_boundary_search_stops_at_once_for_an_exact_match():
+    search = BoundarySearch("read:/dev/e", 0, accepted=0x4545)
+    assert run_search(search, lambda v: v == 0x4545) == [0x8A8A]
+    assert search.accepted == 0x4545
+
+
+def test_boundary_searches_cover_only_checked_fields_within_their_width():
+    template = ByteTemplate(size=8, data={0: 1, 4: 7}, fields={0: (1, "little")})
+    searches = boundary_searches(Plan(reads={"/dev/e": template}))
+    assert [(s.source, s.offset, s.accepted, s.limit) for s in searches] == [("read:/dev/e", 0, 1, 255)]

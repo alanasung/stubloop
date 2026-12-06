@@ -74,14 +74,25 @@ class Sandbox:
         return env
 
 
-def read_coverage(cov_path: Path) -> tuple[int, int, int]:
-    """Return (edges hit, total edges, active planted-bug id) from a coverage map."""
+def _read_map(cov_path: Path) -> tuple[bytes, int, int]:
     with cov_path.open("rb") as handle:
         mem = mmap.mmap(handle.fileno(), COV_MAP_SIZE, prot=mmap.PROT_READ)
         _, guards, bug_site, _ = COV_HEADER.unpack(mem[: COV_HEADER.size])
         hits = mem[COV_HEADER.size: COV_HEADER.size + guards]
         mem.close()
+    return hits, guards, bug_site
+
+
+def read_coverage(cov_path: Path) -> tuple[int, int, int]:
+    """Return (edges hit, total edges, active planted-bug id) from a coverage map."""
+    hits, guards, bug_site = _read_map(cov_path)
     return sum(hits), guards, bug_site
+
+
+def covered_edges(cov_path: Path) -> frozenset[int]:
+    """Indices of the edges hit in a coverage map."""
+    hits, _, _ = _read_map(cov_path)
+    return frozenset(i for i, hit in enumerate(hits) if hit)
 
 
 @dataclass
@@ -89,6 +100,7 @@ class RunResult:
     observation: Observation
     events: list[Event]
     exit_code: int | None
+    edge_set: frozenset[int] = frozenset()
 
 
 def _listen_port(events: list[Event]) -> int | None:
@@ -165,4 +177,4 @@ def observe(service: Service, plan: Plan, workdir: Path) -> RunResult:
     observation = Observation(survived=survived, serving=serving, request_ok=request_ok,
                               hw_attempted=attempted, hw_failed=failed,
                               edges=edges, total_edges=total)
-    return RunResult(observation, events, None if survived else exit_code)
+    return RunResult(observation, events, None if survived else exit_code, covered_edges(sandbox.cov_path))

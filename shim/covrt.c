@@ -86,8 +86,27 @@ static void log_cmp(int width, char kind, uint64_t expected, uint64_t observed) 
         trace_fd = -1;
 }
 
-static void const_cmp(int width, uint64_t constant, uint64_t value) {
+/* Range checks are often compiled to arithmetic first: `n == 0 || n > 16` can
+ * become `n - 17 > -17`. An operand a bounded distance from a sentinel is logged
+ * too, and the driver recovers the distance. Single bytes are excluded because
+ * nearly every byte value is that close to some sentinel byte, and so are
+ * operands whose top byte is below 0x80, which are small numbers. */
+#define MAX_SENTINEL_DELTA 64
+
+static int near_sentinel(uint64_t value, int width) {
     if (looks_sentinel(value, width))
+        return 1;
+    if (width < 2 || (uint8_t)(value >> (8 * (width - 1))) < 0x80)
+        return 0;
+    uint64_t mask = width == 8 ? ~0ull : (1ull << (8 * width)) - 1;
+    for (uint64_t d = 1; d <= MAX_SENTINEL_DELTA; d++)
+        if (looks_sentinel((value - d) & mask, width) || looks_sentinel((value + d) & mask, width))
+            return 1;
+    return 0;
+}
+
+static void const_cmp(int width, uint64_t constant, uint64_t value) {
+    if (near_sentinel(value, width))
         log_cmp(width, 'c', constant, value);
 }
 
