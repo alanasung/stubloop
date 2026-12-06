@@ -29,7 +29,7 @@ SHIM_LIB := $(BUILD)/lib/libstubshim.$(DYLIB_EXT)
 TARGETS := $(SERVICES:%=$(BUILD)/bin/%)
 SUPPORT_OBJS := $(BUILD)/obj/covrt.o $(BUILD)/obj/fw_util.o
 
-.PHONY: all test eval clean
+.PHONY: all test eval eval-quick clean
 all: $(SHIM_LIB) $(TARGETS) $(BUILD)/bin/shimprobe $(VENV)/.stamp
 
 $(VENV)/.stamp: requirements.txt
@@ -66,6 +66,10 @@ test: all
 
 eval: all
 	$(PY) -m stubloop.evaluate
+
+# Reduced budget for CI; writes to build/ and leaves results/ and the README alone.
+eval-quick: all
+	$(PY) -m stubloop.evaluate --execs 300 --trials 1 --out $(BUILD)/eval-quick
 
 clean:
 	rm -rf $(BUILD) results/work

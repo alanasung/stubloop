@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Toolchain
+        run: |
+          uname -a
+          clang --version
+      - name: Build and test
+        run: make test
+
+  eval-linux:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Reduced evaluation (1 trial of 300 executions per cell)
+        run: make eval-quick
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-quick-linux
+          path: |
+            build/eval-quick/results.json
+            build/eval-quick/plans/
+            build/eval-quick/*.png
