@@ -599,23 +599,10 @@ HOOK(int, strncmp, const char *a, const char *b, size_t n) {
 }
 INTERPOSE(strncmp);
 
-#ifndef __APPLE__
-/* An ASan-instrumented Linux executable carries the ASan runtime statically and
- * its strcmp interceptor compares inline without calling the next definition,
- * so the hooks above never run. The runtime instead calls these optional hooks,
- * which this preloaded library provides. */
-void __sanitizer_weak_hook_strcmp(void *pc, const char *a, const char *b, int result) {
-    (void)pc, (void)result;
-    shim_init();
-    note_strcmp(a, b, 256);
-}
-
-void __sanitizer_weak_hook_strncmp(void *pc, const char *a, const char *b, size_t n, int result) {
-    (void)pc, (void)result;
-    shim_init();
-    note_strcmp(a, b, n);
-}
-#endif
+/* On Linux the ASan runtime is linked into the executable, and its strcmp
+ * interceptor compares inline without calling the next definition, so the hooks
+ * above never run for an ASan target. shim/covrt.c reports those comparisons
+ * through ASan's callbacks instead. */
 
 /* --- Line parsers: a sentinel line handed to sscanf reveals the expected format. --- */
 

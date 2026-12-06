@@ -134,3 +134,49 @@ void __sanitizer_cov_trace_switch(uint64_t value, uint64_t *cases) {
     if (cases[0])
         const_cmp((int)(cases[1] / 8), cases[2], value);
 }
+
+#ifndef __APPLE__
+/* String comparisons for ASan targets on Linux. The statically linked ASan
+ * runtime compares strings itself and only calls these optional callbacks, so
+ * they must be defined in the executable; a weak reference to them is not
+ * resolved against a preloaded library. Events match the shim's scmp lines. */
+static int starts_sentinel(const char *s) { return s[0] == 'S' && s[1] == 'L' && s[2] == '?'; }
+
+static void escape_field(char *out, size_t *len, size_t cap, const char *s, size_t limit) {
+    static const char hex[] = "0123456789abcdef";
+    out[(*len)++] = '\t';
+    for (size_t i = 0; i < limit && s[i] && *len + 4 < cap; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c <= 0x20 || c >= 0x7f || c == '%') {
+            out[(*len)++] = '%';
+            out[(*len)++] = hex[c >> 4];
+            out[(*len)++] = hex[c & 15];
+        } else {
+            out[(*len)++] = (char)c;
+        }
+    }
+}
+
+static void log_strcmp(const char *a, const char *b, size_t limit) {
+    map_init();
+    if (trace_fd < 0 || !a || !b || starts_sentinel(a) == starts_sentinel(b))
+        return;
+    char line[1100] = "scmp";
+    size_t len = 4;
+    escape_field(line, &len, sizeof line, starts_sentinel(a) ? a : b, 256);
+    escape_field(line, &len, sizeof line, starts_sentinel(a) ? b : a, limit < 256 ? limit : 256);
+    line[len++] = '\n';
+    if (write(trace_fd, line, len) < 0)
+        trace_fd = -1;
+}
+
+void __sanitizer_weak_hook_strcmp(void *pc, const char *a, const char *b, int result) {
+    (void)pc, (void)result;
+    log_strcmp(a, b, 256);
+}
+
+void __sanitizer_weak_hook_strncmp(void *pc, const char *a, const char *b, size_t n, int result) {
+    (void)pc, (void)result;
+    log_strcmp(a, b, n);
+}
+#endif
