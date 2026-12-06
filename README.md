@@ -31,8 +31,6 @@ crashing" is a weak signal of whether a rehosted service is usable for security 
      grown by doubling and then bisection. A value is kept only if health holds and every
      previously covered edge is still covered; a rejection is re-run once before it counts. This
      picks the largest accepted slot or channel count rather than the first legal one.
-   - A reactive change that was rejected but that the program keeps asking for is retried
-     together with each exploratory guess.
 3. **Health score** (0-100, `stubloop/health.py`):
 
    | Component | Points | Earned when |
