@@ -163,10 +163,13 @@ def test_update_readme_replaces_only_marked_block(tmp_path):
 
 
 @pytest.mark.parametrize("value,width,expected", [
-    (0x83828180, 4, (0, "little", 0)),
-    ((0x8B8A8988 - 17) & 0xFFFFFFFF, 4, (8, "little", -17)),
-    (0x8B8A8988 + 3, 4, (8, "little", 3)),
-    (0x8180 - 1, 2, (0, "little", -1)),
+    (0x83828180, 4, (0, "little", 0, 4)),
+    ((0x8B8A8988 - 17) & 0xFFFFFFFF, 4, (8, "little", -17, 4)),
+    (0x8B8A8988 + 3, 4, (8, "little", 3, 4)),
+    (0x8180 - 1, 2, (0, "little", -1, 2)),
+    (0x00008180, 4, (0, "little", 0, 2)),  # a 16-bit field zero-extended for the comparison
+    (0xFFFF8584, 4, (4, "little", 0, 2)),  # a signed 16-bit field sign-extended
+    (0xFFFFFFFF, 4, None),
     (0x80 - 1, 1, None),
     (0x0001, 2, None),
 ])
@@ -182,6 +185,12 @@ def test_range_check_compiled_to_arithmetic_yields_the_field_value():
     template = plan.ioctls[("/dev/s", 1)]
     assert template.data == {8: 1, 9: 0, 10: 0, 11: 0}
     assert template.fields == {8: (4, "little")} and template.field_value(8) == 1
+
+
+def test_promoted_comparison_writes_only_the_field_width():
+    plan = Plan(reads={"/dev/e": ByteTemplate()})
+    apply_all([Event("serve", ("read:/dev/e",)), Event("cmp", ("4", "c", "4545", "8180"))], plan)
+    assert plan.reads["/dev/e"].data == {0: 0x45, 1: 0x45}
 
 
 def test_line_from_format_follows_literals_conversions_and_scan_sets():

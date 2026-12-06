@@ -58,7 +58,7 @@ def rehost(service: Service, workdir: Path, target: float = DEFAULT_TARGET,
     iterations: list[Iteration] = []
 
     for index in range(max_iterations):
-        run = observe(service, trial_plan, workdir / "observe")
+        run = observe(service, trial_plan, workdir / "observe", feedback=True)
         health = score(run.observation)
 
         reactive = reactive_changes(run.events)

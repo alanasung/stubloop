@@ -20,6 +20,9 @@ from .trace import Event, read_trace
 
 REPO = Path(__file__).resolve().parents[1]
 BIN_DIR = REPO / "build" / "bin"
+# Unoptimised builds for comparison feedback: optimisation can fold a comparison
+# into arithmetic that hides the operand, as in `~crc != stored`.
+CMPLOG_DIR = REPO / "build" / "cmplog"
 LIB_DIR = REPO / "build" / "lib"
 COV_MAP_SIZE = 1 << 16
 COV_HEADER = struct.Struct("<IIiI")
@@ -133,10 +136,9 @@ def hardware_counts(events: list[Event]) -> tuple[int, int]:
     return len(outcome), sum(1 for ok in outcome.values() if not ok)
 
 
-def observe(service: Service, plan: Plan, workdir: Path) -> RunResult:
-    """Run the service once under `plan`, probe it, and summarise what happened."""
-    sandbox = Sandbox(workdir, plan)
-    proc = subprocess.Popen([str(BIN_DIR / service.name)], env=sandbox.env(traced=True),
+def _run(binary: Path, service: Service, sandbox: Sandbox) -> tuple[bool, bool, int, list[Event]]:
+    """Start the service, probe it once it is ready, and return (survived, request_ok, exit code, events)."""
+    proc = subprocess.Popen([str(binary)], env=sandbox.env(traced=True),
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     status_path = sandbox.root / service.status_path.lstrip("/") if service.status_path else None
     deadline = time.monotonic() + OBSERVE_WINDOW_S
@@ -165,9 +167,22 @@ def observe(service: Service, plan: Plan, workdir: Path) -> RunResult:
     if survived:
         proc.kill()
     exit_code = proc.wait()
+    return survived, request_ok, exit_code, read_trace(sandbox.trace_path)
 
-    events = read_trace(sandbox.trace_path)
-    if status_path:
+
+def observe(service: Service, plan: Plan, workdir: Path, feedback: bool = False) -> RunResult:
+    """Run the service once under `plan`, probe it, and summarise what happened.
+
+    With `feedback`, the same run is first made with the unoptimised comparison
+    build, whose events are returned for synthesis; health always comes from the
+    regular build that is also fuzzed.
+    """
+    feedback_events = None
+    if feedback:
+        *_, feedback_events = _run(CMPLOG_DIR / service.name, service, Sandbox(workdir / "cmplog", plan))
+    sandbox = Sandbox(workdir / "run", plan)
+    survived, request_ok, exit_code, events = _run(BIN_DIR / service.name, service, sandbox)
+    if service.status_path:
         device_reads = sum(1 for e in events if e.kind == "serve" and e.fields[0].startswith("read:"))
         serving = device_reads >= MIN_DEVICE_READS
     else:
@@ -177,4 +192,5 @@ def observe(service: Service, plan: Plan, workdir: Path) -> RunResult:
     observation = Observation(survived=survived, serving=serving, request_ok=request_ok,
                               hw_attempted=attempted, hw_failed=failed,
                               edges=edges, total_edges=total)
-    return RunResult(observation, events, None if survived else exit_code, covered_edges(sandbox.cov_path))
+    return RunResult(observation, events if feedback_events is None else feedback_events,
+                     None if survived else exit_code, covered_edges(sandbox.cov_path))

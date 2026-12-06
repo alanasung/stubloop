@@ -210,13 +210,13 @@ def reactive_changes(events: list[Event]) -> list[Change]:
                 decoded = decode_near_sentinel(int(observed, 16), width)
             else:
                 exact = decode_sentinel(int(observed, 16), width)
-                decoded = (*exact, 0) if exact else None
+                decoded = (*exact, 0, width) if exact else None
             # Comparing a raw field against zero is nearly always a validity check, not a
             # wanted value, and two sentinel-derived operands say nothing about either.
             uninformative = (kind == "c" and expected == 0 and decoded is not None and decoded[2] == 0) or (
                 kind == "v" and decode_sentinel(expected, width) is not None)
             if decoded and not uninformative:
-                offset, order, delta = decoded
+                offset, order, delta, width = decoded
                 # The program compared field + delta, so the field itself should be expected - delta.
                 wanted = (expected - delta) & ((1 << (8 * width)) - 1)
                 change = _binary_hint(source, offset, wanted.to_bytes(width, order), order,

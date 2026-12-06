@@ -27,10 +27,11 @@ COV_CFLAGS := -fsanitize-coverage=trace-pc-guard,trace-cmp
 NVRAM_LIB := $(BUILD)/lib/libfwnvram.$(DYLIB_EXT)
 SHIM_LIB := $(BUILD)/lib/libstubshim.$(DYLIB_EXT)
 TARGETS := $(SERVICES:%=$(BUILD)/bin/%)
+CMPLOG_TARGETS := $(SERVICES:%=$(BUILD)/cmplog/%)
 SUPPORT_OBJS := $(BUILD)/obj/covrt.o $(BUILD)/obj/fw_util.o
 
 .PHONY: all test eval eval-quick clean
-all: $(SHIM_LIB) $(TARGETS) $(BUILD)/bin/shimprobe $(VENV)/.stamp
+all: $(SHIM_LIB) $(TARGETS) $(CMPLOG_TARGETS) $(BUILD)/bin/shimprobe $(VENV)/.stamp
 
 $(VENV)/.stamp: requirements.txt
 	python3 -m venv $(VENV)
@@ -56,6 +57,11 @@ $(BUILD)/obj/fw_util.o: corpus/fw_util.c corpus/include/fw.h
 $(BUILD)/bin/%: corpus/%.c corpus/include/fw.h $(SUPPORT_OBJS) $(NVRAM_LIB)
 	@mkdir -p $(@D)
 	$(CC) $(TARGET_CFLAGS) $(COV_CFLAGS) $< $(SUPPORT_OBJS) -o $@ -L$(BUILD)/lib -lfwnvram $(TARGET_RPATH)
+
+# Comparison-feedback builds, unoptimised so comparisons reach trace-cmp as written.
+$(BUILD)/cmplog/%: corpus/%.c corpus/include/fw.h $(SUPPORT_OBJS) $(NVRAM_LIB)
+	@mkdir -p $(@D)
+	$(CC) $(TARGET_CFLAGS) -O0 $(COV_CFLAGS) $< $(SUPPORT_OBJS) -o $@ -L$(BUILD)/lib -lfwnvram $(TARGET_RPATH)
 
 $(BUILD)/bin/shimprobe: tests/shimprobe.c corpus/include/fw.h $(SUPPORT_OBJS) $(NVRAM_LIB)
 	@mkdir -p $(@D)

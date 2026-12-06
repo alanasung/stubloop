@@ -50,23 +50,44 @@ def decode_sentinel(value: int, width: int) -> tuple[int, str] | None:
 MAX_SENTINEL_DELTA = 64  # must match shim/covrt.c
 
 
-def decode_near_sentinel(value: int, width: int) -> tuple[int, str, int] | None:
-    """Like decode_sentinel, but also accept an operand within a bounded distance of a sentinel.
+def narrow(value: int, width: int) -> tuple[int, int]:
+    """Drop zero- or sign-extension bytes that promotion to a wider type added."""
+    while width > 1:
+        top = (value >> (8 * (width - 1))) & 0xFF
+        below = (value >> (8 * (width - 2))) & 0xFF
+        # Sign extension is not undone down to one byte: -1 would look like one.
+        if top != 0 and not (top == 0xFF and below >= 0x80 and width > 2):
+            break
+        width -= 1
+        value &= (1 << (8 * width)) - 1
+    return value, width
 
-    Returns (offset, byte order, delta) with value == sentinel + delta modulo the width.
-    An exact match is preferred; single bytes only match exactly.
+
+def decode_near_sentinel(value: int, width: int) -> tuple[int, str, int, int] | None:
+    """Like decode_sentinel, but also accept a promoted operand or one a bounded distance away.
+
+    Returns (offset, byte order, delta, field width) with value == sentinel + delta
+    modulo the field width. Exact matches are preferred; single bytes only match exactly.
     """
     exact = decode_sentinel(value, width)
     if exact:
-        return (*exact, 0)
+        return (*exact, 0, width)
+    value, width = narrow(value, width)
+    exact = decode_sentinel(value, width)
+    if exact:
+        return (*exact, 0, width)
     if width < 2 or (value >> (8 * (width - 1))) & 0xFF < 0x80:
         return None
     mask = (1 << (8 * width)) - 1
     for magnitude in range(1, MAX_SENTINEL_DELTA + 1):
         for delta in (-magnitude, magnitude):
-            decoded = decode_sentinel((value - delta) & mask, width)
+            candidate = (value - delta) & mask
+            # Sentinels containing 0xff sit next to small negative numbers such as -1.
+            if 0xFF in candidate.to_bytes(width, "little"):
+                continue
+            decoded = decode_sentinel(candidate, width)
             if decoded:
-                return (*decoded, delta)
+                return (*decoded, delta, width)
     return None
 
 
