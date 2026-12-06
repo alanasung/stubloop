@@ -4,12 +4,21 @@
   ],
   "dirs": [],
   "files": {
-    "/proc/mtd": "SL?f:/proc/mtd\n"
+    "/proc/mtd": "mtd0: 1 1 \"firmware\"\nSL?f:/proc/mtd\n"
   },
   "ioctls": [
     {
-      "data": {},
-      "fill": 1,
+      "data": {
+        "10": 1,
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 1,
+        "15": 0,
+        "8": 0,
+        "9": 0
+      },
+      "fill": 0,
       "path": "/dev/mtd0",
       "request": 2149076225,
       "result": 0,

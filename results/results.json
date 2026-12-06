@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_utc": "2026-11-18T04:25:06Z",
+    "generated_utc": "2026-12-06T17:40:11Z",
     "os": "Darwin 24.6.0 arm64",
     "compiler": "Apple clang version 14.0.3 (clang-1403.0.22.14.1)",
     "python": "3.14.6",
@@ -9,7 +9,7 @@
     "trials": 3,
     "execs_per_campaign": 1200,
     "jobs": 8,
-    "eval_seconds": 779.5
+    "eval_seconds": 1219.8
   },
   "rehosting": {
     "httpcfgd": {
@@ -34,7 +34,7 @@
         },
         "reached_target": false,
         "iterations": 20,
-        "seconds": 1.77,
+        "seconds": 8.21,
         "stubs": 8,
         "history": [
           {
@@ -326,16 +326,16 @@
       },
       "auto": {
         "health": {
-          "score": 80.62,
+          "score": 82.5,
           "started": 20.0,
           "serving": 20.0,
           "handled": 20.0,
           "hw_clean": 10.0,
-          "coverage": 10.62
+          "coverage": 12.5
         },
         "reached_target": true,
-        "iterations": 5,
-        "seconds": 0.36,
+        "iterations": 7,
+        "seconds": 2.57,
         "stubs": 2,
         "history": [
           {
@@ -392,14 +392,40 @@
             "iteration": 4,
             "accepted": true,
             "applied": [
-              "try fill 1 for ioctl:/dev/nvram:80104e01"
+              "const bytes 10000000 at ioctl:/dev/nvram:80104e01+8"
             ],
-            "score": 80.62,
+            "score": 82.5,
             "started": 20.0,
             "serving": 20.0,
             "handled": 20.0,
             "hw_clean": 10.0,
-            "coverage": 10.62
+            "coverage": 12.5
+          },
+          {
+            "iteration": 5,
+            "accepted": false,
+            "applied": [
+              "boundary search ioctl:/dev/nvram:80104e01+8=32"
+            ],
+            "score": 11.25,
+            "started": 0.0,
+            "serving": 0.0,
+            "handled": 0.0,
+            "hw_clean": 10.0,
+            "coverage": 1.25
+          },
+          {
+            "iteration": 6,
+            "accepted": false,
+            "applied": [
+              "boundary search ioctl:/dev/nvram:80104e01+8=32"
+            ],
+            "score": 11.25,
+            "started": 0.0,
+            "serving": 0.0,
+            "handled": 0.0,
+            "hw_clean": 10.0,
+            "coverage": 1.25
           }
         ]
       },
@@ -436,8 +462,8 @@
           "coverage": 6.0
         },
         "reached_target": false,
-        "iterations": 19,
-        "seconds": 4.35,
+        "iterations": 24,
+        "seconds": 15.95,
         "stubs": 5,
         "history": [
           {
@@ -494,7 +520,7 @@
             "iteration": 4,
             "accepted": true,
             "applied": [
-              "try fill 1 for ioctl:/dev/sensor0:800c5301"
+              "const bytes 08000000 at ioctl:/dev/sensor0:800c5301+8"
             ],
             "score": 9.67,
             "started": 0.0,
@@ -599,7 +625,7 @@
             "iteration": 12,
             "accepted": false,
             "applied": [
-              "try fill 2 for ioctl:/dev/sensor0:800c5301"
+              "try fill 1 for ioctl:/dev/sensor0:800c5301"
             ],
             "score": 13.0,
             "started": 0.0,
@@ -612,7 +638,7 @@
             "iteration": 13,
             "accepted": false,
             "applied": [
-              "try fill 3 for ioctl:/dev/sensor0:800c5301"
+              "try fill 2 for ioctl:/dev/sensor0:800c5301"
             ],
             "score": 13.0,
             "started": 0.0,
@@ -625,7 +651,7 @@
             "iteration": 14,
             "accepted": false,
             "applied": [
-              "try fill 4 for ioctl:/dev/sensor0:800c5301"
+              "try fill 3 for ioctl:/dev/sensor0:800c5301"
             ],
             "score": 13.0,
             "started": 0.0,
@@ -636,6 +662,19 @@
           },
           {
             "iteration": 15,
+            "accepted": false,
+            "applied": [
+              "try fill 4 for ioctl:/dev/sensor0:800c5301"
+            ],
+            "score": 13.0,
+            "started": 0.0,
+            "serving": 0.0,
+            "handled": 0.0,
+            "hw_clean": 10.0,
+            "coverage": 3.0
+          },
+          {
+            "iteration": 16,
             "accepted": true,
             "applied": [
               "try fill 1 for read:/dev/sensor0"
@@ -648,7 +687,59 @@
             "coverage": 6.0
           },
           {
-            "iteration": 16,
+            "iteration": 17,
+            "accepted": false,
+            "applied": [
+              "boundary search ioctl:/dev/sensor0:800c5301+8=16"
+            ],
+            "score": 13.0,
+            "started": 0.0,
+            "serving": 0.0,
+            "handled": 0.0,
+            "hw_clean": 10.0,
+            "coverage": 3.0
+          },
+          {
+            "iteration": 18,
+            "accepted": false,
+            "applied": [
+              "boundary search ioctl:/dev/sensor0:800c5301+8=16"
+            ],
+            "score": 13.0,
+            "started": 0.0,
+            "serving": 0.0,
+            "handled": 0.0,
+            "hw_clean": 10.0,
+            "coverage": 3.0
+          },
+          {
+            "iteration": 19,
+            "accepted": false,
+            "applied": [
+              "boundary search read:/dev/sensor0+2=2"
+            ],
+            "score": 76.0,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 6.0
+          },
+          {
+            "iteration": 20,
+            "accepted": false,
+            "applied": [
+              "boundary search read:/dev/sensor0+2=2"
+            ],
+            "score": 76.0,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 6.0
+          },
+          {
+            "iteration": 21,
             "accepted": false,
             "applied": [
               "try fill 2 for read:/dev/sensor0"
@@ -661,7 +752,7 @@
             "coverage": 6.0
           },
           {
-            "iteration": 17,
+            "iteration": 22,
             "accepted": false,
             "applied": [
               "try fill 3 for read:/dev/sensor0"
@@ -674,7 +765,7 @@
             "coverage": 3.0
           },
           {
-            "iteration": 18,
+            "iteration": 23,
             "accepted": false,
             "applied": [
               "try fill 4 for read:/dev/sensor0"
@@ -713,16 +804,16 @@
       },
       "auto": {
         "health": {
-          "score": 78.08,
+          "score": 82.69,
           "started": 20.0,
           "serving": 20.0,
           "handled": 20.0,
           "hw_clean": 10.0,
-          "coverage": 8.08
+          "coverage": 12.69
         },
-        "reached_target": false,
-        "iterations": 8,
-        "seconds": 0.66,
+        "reached_target": true,
+        "iterations": 25,
+        "seconds": 11.02,
         "stubs": 3,
         "history": [
           {
@@ -766,7 +857,7 @@
             "iteration": 3,
             "accepted": true,
             "applied": [
-              "try fill 1 for ioctl:/dev/mtd0:80184d01"
+              "const bytes 04000000 at ioctl:/dev/mtd0:80184d01+12"
             ],
             "score": 73.59,
             "started": 20.0,
@@ -779,6 +870,8 @@
             "iteration": 4,
             "accepted": true,
             "applied": [
+              "derived bytes 04000000 at ioctl:/dev/mtd0:80184d01+8",
+              "const bytes 00100000 at ioctl:/dev/mtd0:80184d01+8",
               "file /proc/mtd"
             ],
             "score": 78.08,
@@ -790,42 +883,263 @@
           },
           {
             "iteration": 5,
-            "accepted": false,
+            "accepted": true,
             "applied": [
-              "try fill 2 for ioctl:/dev/mtd0:80184d01"
+              "line 'mtd0: 1 1 \"SL?v61bb\"' in /proc/mtd (from scanf format)"
             ],
-            "score": 12.31,
-            "started": 0.0,
-            "serving": 0.0,
-            "handled": 0.0,
-            "hw_clean": 10.0,
-            "coverage": 2.31
-          },
-          {
-            "iteration": 6,
-            "accepted": false,
-            "applied": [
-              "try fill 3 for ioctl:/dev/mtd0:80184d01"
-            ],
-            "score": 12.31,
-            "started": 0.0,
-            "serving": 0.0,
-            "handled": 0.0,
-            "hw_clean": 10.0,
-            "coverage": 2.31
-          },
-          {
-            "iteration": 7,
-            "accepted": false,
-            "applied": [
-              "try fill 4 for ioctl:/dev/mtd0:80184d01"
-            ],
-            "score": 78.08,
+            "score": 80.38,
             "started": 20.0,
             "serving": 20.0,
             "handled": 20.0,
             "hw_clean": 10.0,
-            "coverage": 8.08
+            "coverage": 10.38
+          },
+          {
+            "iteration": 6,
+            "accepted": true,
+            "applied": [
+              "field SL?v61bb=firmware (from strcmp)"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 7,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+8=8192"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 8,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+8=16384"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 9,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+8=32768"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 10,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+8=65536"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 11,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=8"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 12,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=16"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 13,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=32"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 14,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=64"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 15,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=128"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 16,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=256"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 17,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=512"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 18,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=1024"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 19,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=2048"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 20,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=4096"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 21,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=8192"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 22,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=16384"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 23,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=32768"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
+          },
+          {
+            "iteration": 24,
+            "accepted": true,
+            "applied": [
+              "boundary search ioctl:/dev/mtd0:80184d01+12=65536"
+            ],
+            "score": 82.69,
+            "started": 20.0,
+            "serving": 20.0,
+            "handled": 20.0,
+            "hw_clean": 10.0,
+            "coverage": 12.69
           }
         ]
       },
@@ -863,7 +1177,7 @@
         },
         "reached_target": true,
         "iterations": 7,
-        "seconds": 0.55,
+        "seconds": 2.64,
         "stubs": 3,
         "history": [
           {
@@ -931,31 +1245,29 @@
           },
           {
             "iteration": 5,
-            "accepted": true,
+            "accepted": false,
             "applied": [
-              "const bytes 06 at read:/dev/i2c-0+79",
-              "const bytes 0a at read:/dev/i2c-0+80",
-              "const bytes 06 at read:/dev/i2c-0+31"
+              "boundary search read:/dev/i2c-0+0=35466"
             ],
-            "score": 14.62,
+            "score": 12.31,
             "started": 0.0,
             "serving": 0.0,
             "handled": 0.0,
             "hw_clean": 10.0,
-            "coverage": 4.62
+            "coverage": 2.31
           },
           {
             "iteration": 6,
-            "accepted": true,
+            "accepted": false,
             "applied": [
-              "derived bytes 3f8af5cb at read:/dev/i2c-0+4"
+              "boundary search read:/dev/i2c-0+0=35466"
             ],
-            "score": 86.15,
-            "started": 20.0,
-            "serving": 20.0,
-            "handled": 20.0,
+            "score": 12.31,
+            "started": 0.0,
+            "serving": 0.0,
+            "handled": 0.0,
             "hw_clean": 10.0,
-            "coverage": 16.15
+            "coverage": 2.31
           }
         ]
       },
@@ -999,7 +1311,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 158.33,
+            "seconds": 248.89,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1012,7 +1324,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 158.13,
+            "seconds": 248.94,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1025,7 +1337,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 158.6,
+            "seconds": 246.86,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -1054,7 +1366,7 @@
             "crashes": 18,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 104.05,
+            "seconds": 153.42,
             "bugs_found": [
               101,
               102,
@@ -1075,7 +1387,7 @@
             "crashes": 23,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 104.29,
+            "seconds": 150.18,
             "bugs_found": [
               101,
               102,
@@ -1096,7 +1408,7 @@
             "crashes": 11,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 104.5,
+            "seconds": 149.41,
             "bugs_found": [
               101,
               102,
@@ -1133,7 +1445,7 @@
             "crashes": 18,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 106.11,
+            "seconds": 149.14,
             "bugs_found": [
               101,
               102
@@ -1152,7 +1464,7 @@
             "crashes": 14,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 106.77,
+            "seconds": 149.8,
             "bugs_found": [
               101,
               103
@@ -1171,7 +1483,7 @@
             "crashes": 17,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 108.93,
+            "seconds": 162.45,
             "bugs_found": [
               101,
               102,
@@ -1212,7 +1524,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 160.47,
+            "seconds": 257.57,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1225,7 +1537,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 159.15,
+            "seconds": 259.94,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1238,52 +1550,54 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 160.93,
+            "seconds": 259.66,
             "bugs_found": [],
             "first_found_exec": {}
           }
         ]
       },
       "auto": {
-        "median_edges": 26,
-        "min_edges": 25,
-        "max_edges": 31,
+        "median_edges": 32,
+        "min_edges": 28,
+        "max_edges": 33,
         "total_edges": 48,
         "bugs_found_any_trial": [
           201,
           202
         ],
-        "mean_bugs_per_trial": 1.67,
+        "mean_bugs_per_trial": 2,
         "unattributed_crashes": 0,
         "timeouts": 0,
         "trials": [
           {
             "seed": 0,
             "execs": 1200,
-            "edges": 26,
+            "edges": 32,
             "total_edges": 48,
-            "corpus_size": 10,
-            "crashes": 3,
+            "corpus_size": 9,
+            "crashes": 10,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 108.12,
+            "seconds": 161.74,
             "bugs_found": [
-              201
+              201,
+              202
             ],
             "first_found_exec": {
-              "201": 89
+              "201": 198,
+              "202": 143
             }
           },
           {
             "seed": 1,
             "execs": 1200,
-            "edges": 31,
+            "edges": 33,
             "total_edges": 48,
             "corpus_size": 12,
             "crashes": 30,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 110.12,
+            "seconds": 158.55,
             "bugs_found": [
               201,
               202
@@ -1296,13 +1610,13 @@
           {
             "seed": 2,
             "execs": 1200,
-            "edges": 25,
+            "edges": 28,
             "total_edges": 48,
             "corpus_size": 9,
             "crashes": 30,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 110.84,
+            "seconds": 157.17,
             "bugs_found": [
               201,
               202
@@ -1336,7 +1650,7 @@
             "crashes": 13,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 109.11,
+            "seconds": 158.21,
             "bugs_found": [
               201,
               202
@@ -1355,7 +1669,7 @@
             "crashes": 3,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 111.88,
+            "seconds": 156.34,
             "bugs_found": [
               201,
               202
@@ -1374,7 +1688,7 @@
             "crashes": 7,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 111.32,
+            "seconds": 156.13,
             "bugs_found": [
               201,
               202
@@ -1413,7 +1727,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 179.43,
+            "seconds": 255.13,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1426,7 +1740,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 177.94,
+            "seconds": 254.75,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1439,16 +1753,16 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 181.81,
+            "seconds": 258.07,
             "bugs_found": [],
             "first_found_exec": {}
           }
         ]
       },
       "auto": {
-        "median_edges": 10,
-        "min_edges": 9,
-        "max_edges": 10,
+        "median_edges": 11,
+        "min_edges": 10,
+        "max_edges": 11,
         "total_edges": 20,
         "bugs_found_any_trial": [
           301,
@@ -1461,13 +1775,13 @@
           {
             "seed": 0,
             "execs": 1200,
-            "edges": 10,
+            "edges": 11,
             "total_edges": 20,
             "corpus_size": 6,
             "crashes": 9,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 112.43,
+            "seconds": 163.84,
             "bugs_found": [
               301
             ],
@@ -1478,13 +1792,13 @@
           {
             "seed": 1,
             "execs": 1200,
-            "edges": 10,
+            "edges": 11,
             "total_edges": 20,
             "corpus_size": 7,
             "crashes": 16,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 111.79,
+            "seconds": 163.72,
             "bugs_found": [
               301
             ],
@@ -1495,13 +1809,13 @@
           {
             "seed": 2,
             "execs": 1200,
-            "edges": 9,
+            "edges": 10,
             "total_edges": 20,
             "corpus_size": 6,
             "crashes": 5,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 112.5,
+            "seconds": 163.48,
             "bugs_found": [
               301,
               302
@@ -1535,7 +1849,7 @@
             "crashes": 8,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 115.15,
+            "seconds": 161.5,
             "bugs_found": [
               301,
               302
@@ -1554,7 +1868,7 @@
             "crashes": 4,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 114.83,
+            "seconds": 161.5,
             "bugs_found": [
               301
             ],
@@ -1571,7 +1885,7 @@
             "crashes": 10,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 119.93,
+            "seconds": 161.47,
             "bugs_found": [
               301,
               302
@@ -1609,7 +1923,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 188.58,
+            "seconds": 256.92,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1622,7 +1936,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 188.02,
+            "seconds": 253.04,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1635,68 +1949,64 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 176.97,
+            "seconds": 258.08,
             "bugs_found": [],
             "first_found_exec": {}
           }
         ]
       },
       "auto": {
-        "median_edges": 10,
-        "min_edges": 10,
-        "max_edges": 10,
+        "median_edges": 17,
+        "min_edges": 17,
+        "max_edges": 17,
         "total_edges": 26,
         "bugs_found_any_trial": [
           401
         ],
-        "mean_bugs_per_trial": 0.67,
+        "mean_bugs_per_trial": 0.33,
         "unattributed_crashes": 0,
         "timeouts": 0,
         "trials": [
           {
             "seed": 0,
             "execs": 1200,
-            "edges": 10,
+            "edges": 17,
             "total_edges": 26,
-            "corpus_size": 5,
-            "crashes": 1,
+            "corpus_size": 7,
+            "crashes": 2,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 113.84,
+            "seconds": 166.26,
             "bugs_found": [
               401
             ],
             "first_found_exec": {
-              "401": 458
+              "401": 16
             }
           },
           {
             "seed": 1,
             "execs": 1200,
-            "edges": 10,
+            "edges": 17,
             "total_edges": 26,
-            "corpus_size": 5,
-            "crashes": 1,
+            "corpus_size": 7,
+            "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 113.01,
-            "bugs_found": [
-              401
-            ],
-            "first_found_exec": {
-              "401": 1005
-            }
+            "seconds": 164.68,
+            "bugs_found": [],
+            "first_found_exec": {}
           },
           {
             "seed": 2,
             "execs": 1200,
-            "edges": 10,
+            "edges": 17,
             "total_edges": 26,
-            "corpus_size": 5,
+            "corpus_size": 7,
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 112.89,
+            "seconds": 165.33,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -1723,7 +2033,7 @@
             "crashes": 1,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 112.4,
+            "seconds": 163.53,
             "bugs_found": [
               401
             ],
@@ -1740,7 +2050,7 @@
             "crashes": 3,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 102.65,
+            "seconds": 158.44,
             "bugs_found": [
               401
             ],
@@ -1757,7 +2067,7 @@
             "crashes": 2,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 97.92,
+            "seconds": 160.26,
             "bugs_found": [
               401
             ],
@@ -1793,7 +2103,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 152.35,
+            "seconds": 253.55,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1806,7 +2116,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 152.22,
+            "seconds": 253.39,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1819,7 +2129,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 152.17,
+            "seconds": 256.07,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -1846,7 +2156,7 @@
             "crashes": 2,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 99.2,
+            "seconds": 160.41,
             "bugs_found": [
               502
             ],
@@ -1863,7 +2173,7 @@
             "crashes": 3,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 98.8,
+            "seconds": 161.61,
             "bugs_found": [
               502
             ],
@@ -1880,7 +2190,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 101.06,
+            "seconds": 169.09,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -1905,7 +2215,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 101.9,
+            "seconds": 168.31,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1918,7 +2228,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 101.5,
+            "seconds": 165.55,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1931,7 +2241,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 98.87,
+            "seconds": 167.37,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -1949,7 +2259,7 @@
     },
     "auto": {
       "bugs_found_any_trial": 9,
-      "median_edges_sum": 91,
+      "median_edges_sum": 105,
       "total_edges_sum": 177
     },
     "manual": {
@@ -1980,5 +2290,37 @@
       "upgraded/auto/401": true,
       "upgraded/manual/401": true
     }
+  },
+  "reachable_by_reproducer": {
+    "unrehosted": [],
+    "auto": [
+      101,
+      102,
+      103,
+      201,
+      202,
+      203,
+      301,
+      302,
+      303,
+      401,
+      402,
+      501,
+      502
+    ],
+    "manual": [
+      101,
+      102,
+      103,
+      201,
+      202,
+      203,
+      301,
+      302,
+      303,
+      401,
+      402,
+      501
+    ]
   }
 }

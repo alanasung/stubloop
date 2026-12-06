@@ -1,4 +1,4 @@
 POST /upload HTTP/1.0
-Content-Length: 1
+Content-Length: :
 
 data

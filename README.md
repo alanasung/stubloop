@@ -20,7 +20,19 @@ crashing" is a weak signal of whether a rehosted service is usable for security 
    stubs, re-run, and roll back changes that do not help. Unknown values are served as sentinels;
    when the program compares a sentinel with the value it wants, that comparison reveals the
    answer (magic numbers, board names, config keys, a CRC). Integer comparisons come from
-   compile-time `trace-cmp` instrumentation (`shim/covrt.c`).
+   compile-time `trace-cmp` instrumentation (`shim/covrt.c`) in an unoptimised build of each
+   target (`build/cmplog/`); health and fuzzing use the regular `-O1` build. Further rules:
+   - Operands that are a sentinel plus a bounded offset (range checks compiled to `n - 17 > -17`)
+     or a promoted sentinel (a 16-bit field zero-extended to 32 bits) are decoded too.
+   - A sentinel line handed to `sscanf` reveals the format string. The loop writes a line that
+     the format parses, with each string field set to a short sentinel so that a later `strcmp`
+     reveals its wanted value. This is how `/proc/mtd` is synthesized.
+   - Once a service serves, every integer field that the program checked against a constant is
+     grown by doubling and then bisection. A value is kept only if health holds and every
+     previously covered edge is still covered; a rejection is re-run once before it counts. This
+     picks the largest accepted slot or channel count rather than the first legal one.
+   - A reactive change that was rejected but that the program keeps asking for is retried
+     together with each exploratory guess.
 3. **Health score** (0-100, `stubloop/health.py`):
 
    | Component | Points | Earned when |
@@ -39,12 +51,13 @@ crashing" is a weak signal of whether a rehosted service is usable for security 
 
 ## How to run
 
-Requires macOS on Apple silicon with Xcode command-line tools and `python3`. Dependencies install
-into `.venv` inside the repo.
+Requires `clang` with AddressSanitizer and `python3`, on macOS (Apple silicon, Xcode command-line
+tools) or Linux. Dependencies install into `.venv` inside the repo.
 
 ```sh
-make test   # build everything and run the test suite (under a minute after the first build)
-make eval   # full evaluation, about 13 minutes; rewrites results/ and the tables below
+make test        # build everything and run the test suite
+make eval        # full evaluation; rewrites results/ and the tables below
+make eval-quick  # 1 trial of 300 executions per cell, written to build/eval-quick/
 ```
 
 Outputs: `results/results.json`, `results/health_per_iteration.png`, `results/fuzz_comparison.png`,
@@ -58,9 +71,9 @@ Rehosting health (target 80/100):
 | Service | Un-rehosted | Auto | Iterations | Target met | Manual stubs |
 |---|---:|---:|---:|---|---:|
 | httpcfgd | 1.1 | 79.0 | 20 | no | 78.4 |
-| nvramd | 1.2 | 80.6 | 5 | yes | 82.5 |
-| sensord | 3.0 | 76.0 | 19 | no | 76.0 |
-| upgraded | 2.3 | 78.1 | 8 | no | 82.7 |
+| nvramd | 1.2 | 82.5 | 7 | yes | 82.5 |
+| sensord | 3.0 | 76.0 | 24 | no | 76.0 |
+| upgraded | 2.3 | 82.7 | 25 | yes | 82.7 |
 | eepromd | 2.3 | 86.2 | 7 | yes | 86.2 |
 
 Fuzzing (3 trials of 1200 executions per cell). Each cell: planted bugs found in any trial / median edges covered.
@@ -68,14 +81,15 @@ Fuzzing (3 trials of 1200 executions per cell). Each cell: planted bugs found in
 | Service (planted bugs) | Un-rehosted | Auto | Manual stubs |
 |---|---:|---:|---:|
 | httpcfgd (3) | 0 / 2 of 57 | 3 / 28 of 57 | 3 / 25 of 57 |
-| nvramd (3) | 0 / 2 of 48 | 2 / 26 of 48 | 2 / 28 of 48 |
-| sensord (3) | 0 / 2 of 20 | 2 / 10 of 20 | 2 / 10 of 20 |
-| upgraded (2) | 0 / 2 of 26 | 1 / 10 of 26 | 1 / 17 of 26 |
+| nvramd (3) | 0 / 2 of 48 | 2 / 32 of 48 | 2 / 28 of 48 |
+| sensord (3) | 0 / 2 of 20 | 2 / 11 of 20 | 2 / 10 of 20 |
+| upgraded (2) | 0 / 2 of 26 | 1 / 17 of 26 | 1 / 17 of 26 |
 | eepromd (2) | 0 / 2 of 26 | 1 / 17 of 26 | 0 / 18 of 26 |
 | **Total bugs** | 0 of 13 | 9 of 13 | 8 of 13 |
 
 Bug ids found by auto: [101, 102, 103, 201, 202, 301, 302, 401, 502]; by manual stubs: [101, 102, 103, 201, 202, 301, 302, 401]; by neither within this budget: [203, 303, 402, 501].
-Saved crash inputs that re-triggered the same bug on replay: 17 of 17. Crashes not attributed to a planted bug: 0. Total evaluation time: 780 s.
+Bug ids the known reproducer triggers under each configuration (reachability, independent of the fuzzer): un-rehosted []; auto [101, 102, 103, 201, 202, 203, 301, 302, 303, 401, 402, 501, 502]; manual stubs [101, 102, 103, 201, 202, 203, 301, 302, 303, 401, 402, 501].
+Saved crash inputs that re-triggered the same bug on replay: 17 of 17. Crashes not attributed to a planted bug: 0. Total evaluation time: 1220 s.
 <!-- results:end -->
 
 ![Health score per iteration](results/health_per_iteration.png)
@@ -84,32 +98,72 @@ Saved crash inputs that re-triggered the same bug on replay: 17 of 17. Crashes n
 
 Reading these results:
 
-- The loop brought all five services to a serving state that answers its probe, but met the
-  health target on only two of five. The shortfall is the coverage component.
-- Auto finding one more bug than the manual stubs is not evidence that it is better. Bug 502 is
-  reachable under auto because a leftover sentinel byte declares more EEPROM registers than exist;
-  the manual image declares the valid count. Manual stubs reached more edges in total.
-- Auto cannot reach bugs 203, 303 and 402 as configured: it settles on a slot count of 1 and a
-  firmware version of 1, and it cannot synthesize the `/proc/mtd` line format. Manual stubs can
-  reach them, and bug 501 is reachable by both, but none of the four was found in this budget.
+- Compared with the first round (same machine, compiler, budget and seeds): health rose on `nvramd`
+  (80.6 to 82.5) and `upgraded` (78.1 to 82.7), so the target is now met on three of five services
+  instead of two. `httpcfgd` (79.0), `sensord` (76.0) and `eepromd` (86.2) did not change. The
+  manual stub sets also meet the target on three of five; auto now equals manual on four
+  services and is slightly above it on `httpcfgd` (79.0 against 78.4).
+- The two misses are coverage-bound, not stub-bound: both services earn the full 70 points for the
+  other components under auto and manual stubs alike. `sensord`'s benign workload is one static
+  device frame repeated, which exercises one of three frame types.
+- What changed most is reachability. In the first round auto settled on 1 NVRAM slot, firmware
+  version 1 and no `/proc/mtd`, so bugs 203, 303 and 402 could not fire. Now the known reproducer
+  for every one of the 13 planted bugs triggers under the auto plan, and 12 under the manual plan.
+  Two of these are accidents of the sentinel rather than learned values: bug 303 needs
+  `fw_version >= 2`, and that field is still the sentinel `0x87868584` because the loop never
+  serves a frame that makes `sensord` compare it; bug 502 is reachable because the register-count
+  byte is still the sentinel `0x83` (131 registers, where the manual image declares 8).
+- Fuzzing did not improve: auto still finds 9 of 13 and manual 8 of 13, with the same bug ids as in
+  the first round. Bugs 203, 303, 402 and 501 are reachable under both configurations but were not
+  found in 3 x 1200 executions. Each needs a specific value that byte mutation of the seeds rarely
+  produces: `IDX 16` exactly (203), a type-3 frame with more than 16 non-zero name bytes (303), a
+  section whose offset is at most 4096 but whose end is past it (402), and a `WRITE` payload of
+  more than 32 hex digits (501). Auto's extra bug, 502, is still the sentinel accident above, so
+  9 against 8 is not evidence that auto is better.
+- Auto's summed median edge coverage rose from 91 to 105 of 177 (manual: 98), mostly on `nvramd`
+  (26 to 32 of 48) and `upgraded` (10 to 17 of 26).
+- The loop is slower: each iteration now runs the service twice (once for comparison feedback, once
+  for health), and boundary searches add iterations, for example 25 on `upgraded` instead of 8.
+  The evaluation took 1220 s instead of 780 s, on a machine that was also running other work.
 
 ## What was verified where
 
-| Item | Status |
-|---|---|
-| Build, tests and evaluation on macOS 15 (Darwin 24.6, arm64, Apple clang 14) | Run; numbers above come from this |
-| Linux `LD_PRELOAD` code path in the shim, Makefile and runner | **Written but never compiled or run** |
-| Docker container workflow | Not provided: Docker is not installed on the development machine |
+| Item | Where | Status |
+|---|---|---|
+| Build, `make test`, `make eval` | macOS 15 (Darwin 24.6, arm64), Apple clang 14.0.3, development machine | Run; the tables above come from this |
+| Build and `make test` (95 tests) | GitHub Actions `macos-latest` (Darwin 25.6, arm64, Apple clang 21.0) | Passing in CI |
+| Build and `make test` (95 tests), Linux `LD_PRELOAD` path | GitHub Actions `ubuntu-latest` (x86_64, Ubuntu clang 21.1) | Passing in CI |
+| Reduced evaluation (`make eval-quick`, 1 trial of 300 executions) | GitHub Actions `ubuntu-latest` | Runs to completion; results uploaded as a CI artifact, not used in the tables above |
+| Docker container workflow | none | Not provided |
+
+Two portability problems only showed up in CI, and both are fixed:
+
+- On Linux, clang links the ASan runtime into the executable, and its `strcmp` interceptor does not
+  call the next definition, so the preloaded shim never saw string comparisons. ASan's optional
+  `__sanitizer_weak_hook_strcmp`/`strncmp` callbacks are now defined in `shim/covrt.c`, which is
+  linked into the target; a definition in the preloaded shim is not picked up.
+- Clang 21 compiles the EEPROM checksum test `~crc != stored` into `(crc ^ stored) != -1`, which
+  hides the operand from `trace-cmp`, so `eepromd` never got past its checksum. Comparison feedback
+  now comes from an `-O0` build of each target.
 
 ## Limitations
 
 - The corpus is small, synthetic and written by the author of the tool. The synthesis rules were
-  developed against these same five services, with no held-out set.
+  developed against these same five services, with no held-out set. The second-round rules were
+  motivated by specific misses on these services, even though each is written as a general rule.
 - Three trials of 1200 executions per configuration is a small budget (about 20 executions per
   second under ASan on macOS). Differences of one bug are within noise, and no significance test
   was run.
-- Integer comparison feedback needs recompiling the target with sanitizer coverage. Stripped
-  vendor binaries would only get the library-call hooks.
+- Integer comparison feedback needs recompiling the target with sanitizer coverage, and now an
+  extra unoptimised build. Stripped vendor binaries would only get the library-call hooks.
+- Decoding handles a sentinel, a sentinel plus an offset of up to 64, and zero- or sign-extended
+  sentinels. Other encodings, such as the XOR that clang 21 makes of the CRC check at `-O1`, are
+  not recovered; the unoptimised build avoids that one case.
+- The boundary search prefers the largest value that keeps health and coverage. That suits
+  capacity fields; it is a design choice, not something the program states. Fields covered by a
+  checksum cannot be searched, and fields with no upper check are searched up to 65536.
+- Lines synthesized from a `scanf` format get the placeholder `1` for every number; only string
+  fields are refined. Scan sets with ranges are treated as literal characters.
 - Interposition sees only calls that cross a dynamic-library boundary. Static binaries, inline
   syscalls, `openat`, MMIO through `mmap`, kernel modules and interrupts are out of scope.
 - Device stubs are static byte templates. Stateful protocols and multi-step handshakes are not
