@@ -599,6 +599,69 @@ HOOK(int, strncmp, const char *a, const char *b, size_t n) {
 }
 INTERPOSE(strncmp);
 
+#ifndef __APPLE__
+/* An ASan-instrumented Linux executable carries the ASan runtime statically and
+ * its strcmp interceptor compares inline without calling the next definition,
+ * so the hooks above never run. The runtime instead calls these optional hooks,
+ * which this preloaded library provides. */
+void __sanitizer_weak_hook_strcmp(void *pc, const char *a, const char *b, int result) {
+    (void)pc, (void)result;
+    shim_init();
+    note_strcmp(a, b, 256);
+}
+
+void __sanitizer_weak_hook_strncmp(void *pc, const char *a, const char *b, size_t n, int result) {
+    (void)pc, (void)result;
+    shim_init();
+    note_strcmp(a, b, n);
+}
+#endif
+
+/* --- Line parsers: a sentinel line handed to sscanf reveals the expected format. --- */
+
+static void note_scanf(const char *input, const char *format) {
+    if (trace_fd < 0 || !input || !format || !sl_starts(input, "SL?"))
+        return;
+    trace2("scanf", input, format);
+}
+
+#ifdef __APPLE__
+HOOK(int, sscanf, const char *restrict input, const char *restrict format, ...) {
+    shim_init();
+    note_scanf(input, format);
+    va_list ap;
+    va_start(ap, format);
+    int rc = vsscanf(input, format, ap);
+    va_end(ap);
+    return rc;
+}
+INTERPOSE(sscanf);
+#else
+/* glibc headers redirect sscanf to versioned names, and ASan's sscanf
+ * interceptor forwards to the next vsscanf definition, so the v-forms are
+ * hooked under every name a target may have been compiled against. */
+typedef int (*vsscanf_fn)(const char *, const char *, va_list);
+
+static int forward_vsscanf(const char *symbol, vsscanf_fn *cache, const char *input,
+                           const char *format, va_list ap) {
+    shim_init();
+    if (!*cache)
+        *cache = (vsscanf_fn)dlsym(RTLD_NEXT, symbol);
+    note_scanf(input, format);
+    return *cache ? (*cache)(input, format, ap) : -1;
+}
+
+#define VSSCANF_HOOK(cname, symbol)                                                     \
+    int cname(const char *input, const char *format, va_list ap) __asm__(symbol);        \
+    int cname(const char *input, const char *format, va_list ap) {                       \
+        static vsscanf_fn real_fn;                                                      \
+        return forward_vsscanf(symbol, &real_fn, input, format, ap);                     \
+    }
+VSSCANF_HOOK(sl_vsscanf, "vsscanf")
+VSSCANF_HOOK(sl_isoc99_vsscanf, "__isoc99_vsscanf")
+VSSCANF_HOOK(sl_isoc23_vsscanf, "__isoc23_vsscanf")
+#endif
+
 /* --- Network: binds are forced to an ephemeral loopback port. --- */
 
 static int requested_port;

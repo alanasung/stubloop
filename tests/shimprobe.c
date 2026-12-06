@@ -44,6 +44,23 @@ static int cmd_nvram(const char *key) {
     return 0;
 }
 
+/* A line-oriented table parsed with sscanf, in the style of /proc/mtd. */
+static int cmd_table(void) {
+    FILE *f = fopen("/etc/fw/probe.tab", "r");
+    if (!f)
+        return 1;
+    char line[128], name[16];
+    unsigned size;
+    while (fgets(line, sizeof line, f)) {
+        int fields = sscanf(line, "part%%0: %x \"%15[^\"]\"", &size, name);
+        printf("fields=%d\n", fields);
+        if (fields == 2 && strcmp(name, "boot") == 0)
+            printf("table=match size=%x\n", size);
+    }
+    fclose(f);
+    return 0;
+}
+
 static int cmd_echo_socket(void) {
     int server = fw_tcp_listen(80);
     int client = accept(server, NULL, NULL);
@@ -68,6 +85,8 @@ int main(int argc, char **argv) {
         return cmd_read();
     if (strcmp(argv[1], "nvram") == 0 && argc == 3)
         return cmd_nvram(argv[2]);
+    if (strcmp(argv[1], "table") == 0)
+        return cmd_table();
     if (strcmp(argv[1], "socket") == 0)
         return cmd_echo_socket();
     return 2;

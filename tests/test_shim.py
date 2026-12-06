@@ -108,3 +108,17 @@ def test_coverage_map_records_edges(tmp_path):
 def test_all_virtual_prefixes_are_denied_without_a_stub(tmp_path, path):
     proc, _, _ = run_probe(tmp_path, Plan(), "open", path)
     assert "fd_ok=0" in proc.stdout
+
+
+def test_sentinel_line_given_to_sscanf_reveals_the_format(tmp_path):
+    plan = Plan(files={"/etc/fw/probe.tab": "SL?f:/etc/fw/probe.tab\n"})
+    proc, events, _ = run_probe(tmp_path, plan, "table")
+    assert "fields=0" in proc.stdout
+    assert ("SL?f:/etc/fw/probe.tab\n", 'part%%0: %x "%15[^"]"') in [e.fields for e in events if e.kind == "scanf"]
+
+
+def test_string_field_of_a_parsed_line_is_compared_through_the_shim(tmp_path):
+    plan = Plan(files={"/etc/fw/probe.tab": 'part%0: 1 "SL?vabcd"\n'})
+    proc, events, _ = run_probe(tmp_path, plan, "table")
+    assert "fields=2" in proc.stdout
+    assert ("SL?vabcd", "boot") in [e.fields for e in events if e.kind == "scmp"]
