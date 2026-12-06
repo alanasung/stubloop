@@ -78,6 +78,25 @@ def replay_reproducers(campaigns: list[CampaignResult], plans: dict, out: Path) 
     return outcome
 
 
+def reachability(plans: dict, out: Path) -> dict:
+    """Planted bugs that the known reproducer triggers under each configuration.
+
+    This separates "the stubs make the bug reachable" from "the fuzzer found it
+    within the budget".
+    """
+    reached: dict[str, list[int]] = {config: [] for config in CONFIGS}
+    for name, service in SERVICES.items():
+        for config in CONFIGS:
+            for bug, data in sorted(service.reproducers.items()):
+                workdir = out / "work" / "reach" / f"{name}-{config}-{bug}"
+                executor = Executor(service, plans[name][config], workdir)
+                result = executor.run(data)
+                executor.close()
+                if result.crashed and result.bug_site == bug:
+                    reached[config].append(bug)
+    return reached
+
+
 def aggregate(campaigns: list[CampaignResult]) -> tuple[dict, dict]:
     fuzzing: dict = {}
     for name, service in SERVICES.items():
@@ -131,6 +150,7 @@ def main() -> None:
             print(f"fuzz {campaign.service}/{campaign.config}/{campaign.seed}: "
                   f"{campaign.edges} edges, bugs {sorted(campaign.first_found)}", flush=True)
     replays = replay_reproducers(campaigns, plans, out)
+    reached = reachability(plans, out)
     fuzzing, totals = aggregate(campaigns)
 
     compiler = subprocess.run(["clang", "--version"], capture_output=True, text=True).stdout.splitlines()[0]
@@ -145,6 +165,7 @@ def main() -> None:
         },
         "rehosting": rehosting, "fuzzing": fuzzing, "totals": totals,
         "reproducer_replay": {"replayed": len(replays), "confirmed": sum(replays.values()), "cases": replays},
+        "reachable_by_reproducer": reached,
     }
     (out / "results.json").write_text(json.dumps(results, indent=2) + "\n")
     plot_health(results, out / "health_per_iteration.png")

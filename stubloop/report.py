@@ -111,8 +111,12 @@ def render_tables(results: dict) -> str:
     planted = sorted(b for row in results["fuzzing"].values() for b in row["bug_ids"])
     missed = [b for b in planted if b not in found["auto"] and b not in found["manual"]]
     replay = results["reproducer_replay"]
+    reached = results["reachable_by_reproducer"]
     lines += ["", f"Bug ids found by auto: {found['auto']}; by manual stubs: {found['manual']}; "
               f"by neither within this budget: {missed}.",
+              f"Bug ids the known reproducer triggers under each configuration (reachability, "
+              f"independent of the fuzzer): un-rehosted {reached['unrehosted']}; auto {reached['auto']}; "
+              f"manual stubs {reached['manual']}.",
               f"Saved crash inputs that re-triggered the same bug on replay: "
               f"{replay['confirmed']} of {replay['replayed']}. "
               f"Crashes not attributed to a planted bug: {totals['unattributed_crashes']}. "
