@@ -44,7 +44,6 @@ jobs:
             build/eval-quick/*.png
 
   emulated-arm:
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,7 +68,6 @@ jobs:
             build/emulated/table.md
 
   firmware-arm:
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

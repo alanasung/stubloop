@@ -144,6 +144,25 @@ Two portability problems only showed up in CI, and both are fixed:
   hides the operand from `trace-cmp`, so `eepromd` never got past its checksum. Comparison feedback
   now comes from an `-O0` build of each target.
 
+## Relation to full-system rehosting
+
+Full-system rehosting, as in PANDA (a QEMU-based whole-system emulator with record/replay and
+analysis plugins) and the tools built on it, boots the image's own kernel in an emulated machine and
+models the peripherals the kernel expects. stubloop works one level up:
+
+| | Full-system emulation | stubloop |
+|---|---|---|
+| What runs | The image's kernel, init system and all services | One user-space service per run |
+| CPU | Emulated machine | Host CPU, or qemu-user translating one process |
+| System calls | Handled by the emulated guest kernel | Passed to the host kernel (natively or by qemu-user) |
+| Where the environment is faked | Device models below the kernel | Library calls interposed in the process |
+| Observation | Every instruction and memory access, without source | Hooked library calls; compare and edge feedback only for targets built from source |
+| What it cannot see | Little, at a much higher cost per run | Kernel drivers, MMIO, interrupts, static binaries, raw syscalls, other processes |
+
+The interposition approach is cheap to iterate (a run is under a second here) and needs no kernel or
+board model, but anything below the C library is out of reach, and a service that depends on other
+services (an IPC bus, a configuration daemon) has to have them stubbed or started by hand.
+
 ## Limitations
 
 - The corpus is small, synthetic and written by the author of the tool. The synthesis rules were
