@@ -1,7 +1,0 @@
-SET wan_ip 10.1
-GET wan_ip
-DEL wan_ip
-SET wan_ip10.1
-GET wan_ip
-DEL _ip
-D·L

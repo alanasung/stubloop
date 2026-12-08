@@ -30,6 +30,7 @@ IMAGE = f"openwrt-{RELEASE}-ipq40xx-generic-glinet_gl-b1300-squashfs-sysupgrade.
 IMAGE_URL = f"https://downloads.openwrt.org/releases/{RELEASE}/targets/ipq40xx/generic/{IMAGE}"
 IMAGE_SHA256 = "4ddcd5327fb8c828a6a9d204c2a06ba0027313788681e65025e2b8c829295dc1"
 MAX_DOWNLOAD = 100 * 1024 * 1024
+DOWNLOAD_ATTEMPTS = 3
 
 # Inside the container: where the tool's own files are mounted.
 TOOL_DIR = PurePosixPath("/.stubloop")
@@ -54,11 +55,18 @@ def fetch(dest: Path, url: str = IMAGE_URL, sha256: str = IMAGE_SHA256) -> Path:
     if not dest.exists():
         dest.parent.mkdir(parents=True, exist_ok=True)
         partial = dest.with_suffix(".part")
-        with urllib.request.urlopen(url, timeout=60) as response, partial.open("wb") as out:
-            length = int(response.headers.get("Content-Length") or 0)
-            if length > MAX_DOWNLOAD:
-                raise SystemExit(f"{url} is {length} bytes, over the download limit")
-            shutil.copyfileobj(response, out)
+        for attempt in range(DOWNLOAD_ATTEMPTS):
+            try:
+                with urllib.request.urlopen(url, timeout=120) as response, partial.open("wb") as out:
+                    length = int(response.headers.get("Content-Length") or 0)
+                    if length > MAX_DOWNLOAD:
+                        raise SystemExit(f"{url} is {length} bytes, over the download limit")
+                    shutil.copyfileobj(response, out)
+                break
+            except OSError as error:  # the mirror occasionally times out
+                if attempt + 1 == DOWNLOAD_ATTEMPTS:
+                    raise SystemExit(f"download failed: {error}")
+                time.sleep(10)
         partial.rename(dest)
     digest = hashlib.sha256(dest.read_bytes()).hexdigest()
     if digest != sha256:
