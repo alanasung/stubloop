@@ -9,6 +9,7 @@ import argparse
 import json
 import platform
 import shutil
+import statistics
 import subprocess
 import time
 from pathlib import Path
@@ -35,10 +36,10 @@ def tool_version(command: list[str]) -> str:
     return out.splitlines()[0] if out else "unknown"
 
 
-def measure(platform_: Platform, out: Path) -> dict:
+def measure(platform_: Platform, out: Path, trial: int) -> dict:
     section = {}
     for name, service in SERVICES.items():
-        work = out / "work" / platform_.name / name
+        work = out / "work" / platform_.name / str(trial) / name
         baseline = observe(service, Plan(), work / "baseline", platform=platform_)
         started = time.monotonic()
         result = rehost(service, work, DEFAULT_TARGET, platform=platform_)
@@ -53,23 +54,29 @@ def measure(platform_: Platform, out: Path) -> dict:
                                          if i.health.score >= result.best.score),
             "seconds": round(seconds, 2),
             "plan": result.plan.to_json(),
+            "history": [i.to_json() for i in result.iterations],
         }
-        print(f"{platform_.name} {name}: {result.best.score:.1f} in {len(result.iterations)} "
-              f"iterations, {seconds:.1f} s", flush=True)
+        print(f"{platform_.name} trial {trial} {name}: {result.best.score:.1f} in "
+              f"{len(result.iterations)} iterations, {seconds:.1f} s", flush=True)
     return section
 
 
+def _values(trials: list[dict], key) -> str:
+    return ", ".join(str(key(t)) for t in trials)
+
+
 def render(results: dict) -> str:
-    native, emulated = results["native"], results["emulated"]
-    lines = ["| Service | Native: un-rehosted / auto | Iterations | Seconds "
-             "| ARM under qemu: un-rehosted / auto | Iterations | Seconds | Same plan |",
-             "|---|---:|---:|---:|---:|---:|---:|---|"]
+    lines = ["| Service | Native auto | Iterations | Median s | ARM under qemu auto | Iterations "
+             "| Median s | Distinct plans |", "|---|---|---|---:|---|---|---:|---:|"]
     for name in SERVICES:
-        n, e = native[name], emulated[name]
+        n = [trial[name] for trial in results["native"]]
+        e = [trial[name] for trial in results["emulated"]]
+        plans = {json.dumps(t["plan"], sort_keys=True) for t in n + e}
         lines.append(
-            f"| {name} | {n['unrehosted']['score']:.1f} / {n['auto']['score']:.1f} | {n['iterations']} "
-            f"| {n['seconds']:.1f} | {e['unrehosted']['score']:.1f} / {e['auto']['score']:.1f} "
-            f"| {e['iterations']} | {e['seconds']:.1f} | {'yes' if n['plan'] == e['plan'] else 'no'} |")
+            f"| {name} | {_values(n, lambda t: t['auto']['score'])} | {_values(n, lambda t: t['iterations'])} "
+            f"| {statistics.median(t['seconds'] for t in n):.1f} "
+            f"| {_values(e, lambda t: t['auto']['score'])} | {_values(e, lambda t: t['iterations'])} "
+            f"| {statistics.median(t['seconds'] for t in e):.1f} | {len(plans)} |")
     return "\n".join(lines) + "\n"
 
 
@@ -79,6 +86,7 @@ def main() -> None:
     parser.add_argument("--emulated", type=Path, required=True, help="cross build for ARM")
     parser.add_argument("--sysroot", required=True, help="guest library root passed to qemu -L")
     parser.add_argument("--qemu", default=None, help="qemu-user binary (default: search PATH)")
+    parser.add_argument("--trials", type=int, default=3)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     qemu = args.qemu or find_qemu()
@@ -94,7 +102,7 @@ def main() -> None:
                         "qemu": tool_version([qemu, "--version"]),
                         "clang": tool_version(["clang", "--version"])}}
     for key, platform_ in platforms.items():
-        results[key] = measure(platform_, args.out)
+        results[key] = [measure(platform_, args.out, trial) for trial in range(args.trials)]
     (args.out / "results.json").write_text(json.dumps(results, indent=2) + "\n")
     table = render(results)
     (args.out / "table.md").write_text(table)
