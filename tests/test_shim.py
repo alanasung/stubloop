@@ -126,11 +126,12 @@ def test_string_field_of_a_parsed_line_is_compared_through_the_shim(tmp_path):
 
 
 def test_prefix_list_replaces_the_default_virtual_prefixes(tmp_path):
-    # A firmware root filesystem keeps /tmp per run and leaves /proc to the host.
-    prefixes = {"STUBLOOP_PREFIXES": "/tmp/:/var/"}
-    proc, events, _ = run_probe(tmp_path, Plan(dirs={"/tmp/run"}), "open", "/tmp/run",
+    # A firmware root filesystem keeps /var per run and leaves /proc to the host. Not
+    # /tmp here: the sandbox's own files live there on Linux.
+    prefixes = {"STUBLOOP_PREFIXES": "/var/:/run/"}
+    proc, events, _ = run_probe(tmp_path, Plan(dirs={"/var/run"}), "open", "/var/run",
                                 extra_env=lambda _: prefixes)
     assert "fd_ok=1" in proc.stdout
-    assert ("fs_hit", ("open", "/tmp/run", "0")) in [(e.kind, e.fields) for e in events]
+    assert ("fs_hit", ("open", "/var/run", "0")) in [(e.kind, e.fields) for e in events]
     _, events, _ = run_probe(tmp_path, Plan(), "open", "/proc/cpuinfo", extra_env=lambda _: prefixes)
     assert not any(e.kind.startswith("fs_") for e in events)
