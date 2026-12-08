@@ -158,13 +158,24 @@ def _listen_port(events: list[Event]) -> int | None:
 
 
 def _tcp_probe(port: int, request: bytes, expect: bytes) -> bool:
+    """Send one request and read the whole reply.
+
+    The client half-closes and reads until the service closes, as a well-behaved
+    client does. Closing after the first chunk would make a slow service (one
+    under emulation, say) write its later replies to a reset connection and die
+    of SIGPIPE, which is a fault of the probe, not of the rehosting.
+    """
+    reply = bytearray()
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=1.0) as conn:
             conn.settimeout(1.0)
             conn.sendall(request)
-            return expect in conn.recv(4096)
+            conn.shutdown(socket.SHUT_WR)
+            while chunk := conn.recv(4096):
+                reply += chunk
     except OSError:
-        return False
+        pass
+    return expect in reply
 
 
 def hardware_counts(events: list[Event]) -> tuple[int, int]:
