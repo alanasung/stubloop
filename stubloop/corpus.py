@@ -15,6 +15,7 @@ class Service:
     reproducers: dict[int, bytes]
     status_path: str | None = None  # device-driven services report through a status file
     fuzz_device: str | None = None  # fuzz input source; None means the accepted socket
+    args: tuple[str, ...] = ()  # command-line arguments
 
 
 def _frame(ftype: int, channel: int, length: int, payload: bytes) -> bytes:

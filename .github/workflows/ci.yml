@@ -42,3 +42,28 @@ jobs:
             build/eval-quick/results.json
             build/eval-quick/plans/
             build/eval-quick/*.png
+
+  emulated-arm:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ARM cross toolchain and qemu-user
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
+          sudo apt-get install -y --no-install-recommends qemu-user-static || sudo apt-get install -y --no-install-recommends qemu-user
+          ls -l /usr/bin/qemu-arm*
+          qemu-arm-static --version || qemu-arm --version
+      - name: Loop on native and on emulated ARM builds
+        run: make emulated
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulated-arm
+          path: |
+            build/emulated/results.json
+            build/emulated/table.md

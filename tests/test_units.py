@@ -234,3 +234,16 @@ def test_boundary_searches_cover_only_checked_fields_within_their_width():
     template = ByteTemplate(size=8, data={0: 1, 4: 7}, fields={0: (1, "little")})
     searches = boundary_searches(Plan(reads={"/dev/e": template}))
     assert [(s.source, s.offset, s.accepted, s.limit) for s in searches] == [("read:/dev/e", 0, 1, 255)]
+
+
+def test_emulated_platform_hands_the_interposer_to_the_guest_linker(tmp_path):
+    from stubloop.corpus import SERVICES
+    from stubloop.runner import Platform
+    emulated = Platform("arm", tmp_path, asan=False, emulator=("qemu-arm", "-L", "/sysroot"))
+    binary = emulated.binary(SERVICES["nvramd"], feedback=False)
+    assert emulated.command(binary, ("-x",)) == [
+        "qemu-arm", "-L", "/sysroot", "-E", f"LD_PRELOAD={tmp_path}/lib/libstubshim.so", str(binary), "-x"]
+    # The host must not preload a foreign-architecture library into the emulator itself.
+    assert not {"LD_PRELOAD", "DYLD_INSERT_LIBRARIES"} & set(emulated.env())
+    # Without a comparison build the regular run supplies the feedback.
+    assert emulated.binary(SERVICES["nvramd"], feedback=True) is None

@@ -19,11 +19,8 @@ from .plan import Plan
 from .trace import Event, read_trace
 
 REPO = Path(__file__).resolve().parents[1]
-BIN_DIR = REPO / "build" / "bin"
-# Unoptimised builds for comparison feedback: optimisation can fold a comparison
-# into arithmetic that hides the operand, as in `~crc != stored`.
-CMPLOG_DIR = REPO / "build" / "cmplog"
-LIB_DIR = REPO / "build" / "lib"
+BUILD_DIR = REPO / "build"
+BIN_DIR = BUILD_DIR / "bin"
 COV_MAP_SIZE = 1 << 16
 COV_HEADER = struct.Struct("<IIiI")
 ASAN_EXIT_CODE = 99
@@ -38,24 +35,70 @@ def asan_runtime() -> str:
                           capture_output=True, text=True).stdout.strip()
 
 
-def base_env() -> dict[str, str]:
-    env = {"PATH": os.environ.get("PATH", ""),
-           "ASAN_OPTIONS": f"exitcode={ASAN_EXIT_CODE}:detect_leaks=0:symbolize=0:abort_on_error=0"}
-    if platform.system() == "Darwin":
-        # ASan must come first: only then does the shim's strcmp hook wrap ASan's
-        # interceptor instead of being bypassed by it.
-        env["DYLD_INSERT_LIBRARIES"] = f"{asan_runtime()}:{LIB_DIR / 'libstubshim.dylib'}"
-    else:
-        env["LD_PRELOAD"] = str(LIB_DIR / "libstubshim.so")
-        env["ASAN_OPTIONS"] += ":verify_asan_link_order=0"
-    return env
+@dataclass(frozen=True)
+class Platform:
+    """Where a build of the targets lives and how one of them is launched.
+
+    `emulator` is a command prefix such as a qemu-user binary and its options;
+    the interposer is then handed to the guest's dynamic linker, not the host's.
+    """
+
+    name: str
+    build: Path
+    asan: bool = True
+    emulator: tuple[str, ...] = ()
+
+    @property
+    def lib_dir(self) -> Path:
+        return self.build / "lib"
+
+    @property
+    def preload(self) -> str:
+        ext = "dylib" if platform.system() == "Darwin" and not self.emulator else "so"
+        return self.guest(self.lib_dir / f"libstubshim.{ext}")
+
+    def binary(self, service: Service, feedback: bool) -> Path | None:
+        """The regular build, or the unoptimised build used for comparison feedback.
+
+        Comparison builds exist only where the targets were compiled from source.
+        """
+        path = self.build / ("cmplog" if feedback else "bin") / service.name
+        return path if not feedback or path.exists() else None
+
+    def guest(self, path: Path) -> str:
+        """A host path as the target sees it."""
+        return str(path)
+
+    def command(self, binary: Path, args: tuple[str, ...]) -> list[str]:
+        if self.emulator:
+            return [*self.emulator, "-E", f"LD_PRELOAD={self.preload}", str(binary), *args]
+        return [str(binary), *args]
+
+    def env(self) -> dict[str, str]:
+        env = {"PATH": os.environ.get("PATH", ""),
+               "ASAN_OPTIONS": f"exitcode={ASAN_EXIT_CODE}:detect_leaks=0:symbolize=0:abort_on_error=0"}
+        if self.emulator:
+            return env
+        if platform.system() == "Darwin":
+            # ASan must come first: only then does the shim's strcmp hook wrap ASan's
+            # interceptor instead of being bypassed by it.
+            libs = [asan_runtime()] if self.asan else []
+            env["DYLD_INSERT_LIBRARIES"] = ":".join([*libs, self.preload])
+        else:
+            env["LD_PRELOAD"] = self.preload
+            env["ASAN_OPTIONS"] += ":verify_asan_link_order=0"
+        return env
+
+
+NATIVE = Platform("native", BUILD_DIR)
 
 
 class Sandbox:
     """A private root, plan file and coverage map for one configuration of a target."""
 
-    def __init__(self, workdir: Path, plan: Plan):
+    def __init__(self, workdir: Path, plan: Plan, platform: Platform = NATIVE):
         self.workdir = workdir
+        self.platform = platform
         if workdir.exists():
             shutil.rmtree(workdir)
         self.root = workdir / "root"
@@ -69,11 +112,12 @@ class Sandbox:
         self.input_path = workdir / "input.bin"
 
     def env(self, traced: bool) -> dict[str, str]:
-        env = base_env()
-        env.update(STUBLOOP_ROOT=str(self.root), STUBLOOP_PLAN=str(self.plan_path),
-                   STUBLOOP_COV=str(self.cov_path))
+        env = self.platform.env()
+        guest = self.platform.guest
+        env.update(STUBLOOP_ROOT=guest(self.root), STUBLOOP_PLAN=guest(self.plan_path),
+                   STUBLOOP_COV=guest(self.cov_path))
         if traced:
-            env["STUBLOOP_TRACE"] = str(self.trace_path)
+            env["STUBLOOP_TRACE"] = guest(self.trace_path)
         return env
 
 
@@ -138,7 +182,7 @@ def hardware_counts(events: list[Event]) -> tuple[int, int]:
 
 def _run(binary: Path, service: Service, sandbox: Sandbox) -> tuple[bool, bool, int, list[Event]]:
     """Start the service, probe it once it is ready, and return (survived, request_ok, exit code, events)."""
-    proc = subprocess.Popen([str(binary)], env=sandbox.env(traced=True),
+    proc = subprocess.Popen(sandbox.platform.command(binary, service.args), env=sandbox.env(traced=True),
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     status_path = sandbox.root / service.status_path.lstrip("/") if service.status_path else None
     deadline = time.monotonic() + OBSERVE_WINDOW_S
@@ -170,18 +214,21 @@ def _run(binary: Path, service: Service, sandbox: Sandbox) -> tuple[bool, bool, 
     return survived, request_ok, exit_code, read_trace(sandbox.trace_path)
 
 
-def observe(service: Service, plan: Plan, workdir: Path, feedback: bool = False) -> RunResult:
+def observe(service: Service, plan: Plan, workdir: Path, feedback: bool = False,
+            platform: Platform = NATIVE) -> RunResult:
     """Run the service once under `plan`, probe it, and summarise what happened.
 
     With `feedback`, the same run is first made with the unoptimised comparison
-    build, whose events are returned for synthesis; health always comes from the
-    regular build that is also fuzzed.
+    build, if there is one, whose events are returned for synthesis; health
+    always comes from the regular build that is also fuzzed.
     """
     feedback_events = None
-    if feedback:
-        *_, feedback_events = _run(CMPLOG_DIR / service.name, service, Sandbox(workdir / "cmplog", plan))
-    sandbox = Sandbox(workdir / "run", plan)
-    survived, request_ok, exit_code, events = _run(BIN_DIR / service.name, service, sandbox)
+    cmplog = platform.binary(service, feedback=True) if feedback else None
+    if cmplog:
+        *_, feedback_events = _run(cmplog, service, Sandbox(workdir / "cmplog", plan, platform))
+    sandbox = Sandbox(workdir / "run", plan, platform)
+    survived, request_ok, exit_code, events = _run(platform.binary(service, feedback=False),
+                                                   service, sandbox)
     if service.status_path:
         device_reads = sum(1 for e in events if e.kind == "serve" and e.fields[0].startswith("read:"))
         serving = device_reads >= MIN_DEVICE_READS

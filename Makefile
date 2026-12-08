@@ -3,9 +3,24 @@
 CC := clang
 UNAME := $(shell uname -s)
 BUILD := build
+# ASAN=0 builds without AddressSanitizer, for health measurements only.
+ASAN := 1
+# CROSS=<gnu triplet> cross-compiles for Linux on another architecture, without
+# ASan, e.g. `make cross CROSS=arm-linux-gnueabihf`. Needs that triplet's gcc
+# cross toolchain for headers, libraries and the linker.
+CROSS :=
 VENV := .venv
 PY := $(VENV)/bin/python
 SERVICES := httpcfgd nvramd sensord upgraded eepromd
+
+ifeq ($(CROSS),arm-linux-gnueabihf)
+  CROSS_ARCH_FLAGS := -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard
+endif
+ifneq ($(CROSS),)
+  UNAME := Linux
+  ASAN := 0
+  CC := clang --target=$(CROSS) $(CROSS_ARCH_FLAGS)
+endif
 
 ifeq ($(UNAME),Darwin)
   DYLIB_EXT := dylib
@@ -21,7 +36,10 @@ endif
 
 BASE_CFLAGS := -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -g -O1 -Wall -Wextra -Icorpus/include -Ishim
 # -fno-builtin keeps strcmp/memcpy as real calls so the shim and ASan can see them.
-TARGET_CFLAGS := $(BASE_CFLAGS) -fno-builtin -U_FORTIFY_SOURCE -fno-omit-frame-pointer -fsanitize=address
+TARGET_CFLAGS := $(BASE_CFLAGS) -fno-builtin -U_FORTIFY_SOURCE -fno-omit-frame-pointer
+ifeq ($(ASAN),1)
+  TARGET_CFLAGS += -fsanitize=address
+endif
 COV_CFLAGS := -fsanitize-coverage=trace-pc-guard,trace-cmp
 
 NVRAM_LIB := $(BUILD)/lib/libfwnvram.$(DYLIB_EXT)
@@ -30,8 +48,9 @@ TARGETS := $(SERVICES:%=$(BUILD)/bin/%)
 CMPLOG_TARGETS := $(SERVICES:%=$(BUILD)/cmplog/%)
 SUPPORT_OBJS := $(BUILD)/obj/covrt.o $(BUILD)/obj/fw_util.o
 
-.PHONY: all test eval eval-quick clean
-all: $(SHIM_LIB) $(TARGETS) $(CMPLOG_TARGETS) $(BUILD)/bin/shimprobe $(VENV)/.stamp
+.PHONY: all binaries test eval eval-quick emulated clean
+all: binaries $(VENV)/.stamp
+binaries: $(SHIM_LIB) $(TARGETS) $(CMPLOG_TARGETS) $(BUILD)/bin/shimprobe
 
 $(VENV)/.stamp: requirements.txt
 	python3 -m venv $(VENV)
@@ -76,6 +95,14 @@ eval: all
 # Reduced budget for CI; writes to build/ and leaves results/ and the README alone.
 eval-quick: all
 	$(PY) -m stubloop.evaluate --execs 300 --trials 1 --out $(BUILD)/eval-quick
+
+# Linux only: the loop on native and on qemu-user-emulated ARM builds, both without
+# ASan. Needs the arm-linux-gnueabihf gcc cross toolchain and qemu-user.
+emulated: all
+	$(MAKE) binaries BUILD=$(BUILD)/plain ASAN=0
+	$(MAKE) binaries BUILD=$(BUILD)/armhf CROSS=arm-linux-gnueabihf
+	$(PY) -m stubloop.emulated --native $(BUILD)/plain --emulated $(BUILD)/armhf \
+		--sysroot /usr/arm-linux-gnueabihf --out $(BUILD)/emulated
 
 clean:
 	rm -rf $(BUILD) results/work

@@ -7,7 +7,7 @@ from pathlib import Path
 from .corpus import Service
 from .health import DEFAULT_TARGET, Health, score
 from .plan import Plan
-from .runner import observe
+from .runner import NATIVE, Platform, observe
 from .synth import BoundarySearch, Change, alternatives, boundary_searches, reactive_changes
 
 MAX_ITERATIONS = 40
@@ -37,7 +37,7 @@ class RehostResult:
 
 
 def rehost(service: Service, workdir: Path, target: float = DEFAULT_TARGET,
-           max_iterations: int = MAX_ITERATIONS) -> RehostResult:
+           max_iterations: int = MAX_ITERATIONS, platform: Platform = NATIVE) -> RehostResult:
     accepted_plan = best_plan = Plan()
     trial_plan = accepted_plan
     current: Health | None = None
@@ -55,7 +55,7 @@ def rehost(service: Service, workdir: Path, target: float = DEFAULT_TARGET,
     iterations: list[Iteration] = []
 
     for index in range(max_iterations):
-        run = observe(service, trial_plan, workdir / "observe", feedback=True)
+        run = observe(service, trial_plan, workdir / "observe", feedback=True, platform=platform)
         health = score(run.observation)
 
         fresh = [c for c in reactive_changes(run.events) if c.key not in tried]

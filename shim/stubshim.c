@@ -33,14 +33,30 @@
 #else
 #include <dlfcn.h>
 #define HOOK(ret, name, ...) ret name(__VA_ARGS__)
-#define REAL(name)                                                              \
+#define REAL(name) REAL_AS(name, #name)
+#define REAL_AS(name, symbol)                                                   \
     ({                                                                          \
         static __typeof__(&name) real_fn;                                       \
         if (!real_fn)                                                           \
-            real_fn = (__typeof__(&name))dlsym(RTLD_NEXT, #name);               \
+            real_fn = (__typeof__(&name))dlsym(RTLD_NEXT, symbol);              \
         real_fn;                                                                \
     })
 #define INTERPOSE(name)
+#endif
+
+/* musl on 32-bit targets renames stat to its 64-bit-time variant in the headers,
+ * so a hook defined as stat is exported under that name and must forward to it. */
+#if defined(_REDIR_TIME64) && _REDIR_TIME64
+#define REAL_STAT REAL_AS(stat, "__stat_time64")
+#else
+#define REAL_STAT REAL(stat)
+#endif
+
+/* glibc and macOS declare the request as unsigned long, musl as int. */
+#if defined(__GLIBC__) || defined(__APPLE__)
+typedef unsigned long ioctl_request;
+#else
+typedef int ioctl_request;
 #endif
 
 #define MAX_NVRAM 64
@@ -91,6 +107,12 @@ static size_t input_len, input_pos;
 static int have_input;
 static const char *input_path;
 static int forkserver_ctl = -1, forkserver_status = -1;
+
+#define MAX_PREFIXES 16
+static const char *const default_prefixes[] = {"/dev/", "/proc/", "/sys/", "/etc/fw/", "/var/fw/"};
+static char prefix_store[MAX_PREFIXES][64];
+static const char *prefixes[MAX_PREFIXES];
+static int prefix_count;
 
 static size_t sl_len(const char *s) {
     size_t n = 0;
@@ -291,6 +313,29 @@ static void load_input(const char *path) {
     have_input = 1;
 }
 
+/* Virtual path prefixes: the defaults, or a colon-separated list. A firmware root
+ * filesystem also needs its runtime-created trees (/tmp, /var) kept per run. */
+static void load_prefixes(const char *list) {
+    if (!list) {
+        for (size_t i = 0; i < sizeof default_prefixes / sizeof *default_prefixes; i++)
+            prefixes[prefix_count++] = default_prefixes[i];
+        return;
+    }
+    while (*list && prefix_count < MAX_PREFIXES) {
+        size_t n = 0;
+        while (list[n] && list[n] != ':')
+            n++;
+        if (n && n < sizeof prefix_store[0]) {
+            char *slot = prefix_store[prefix_count];
+            for (size_t i = 0; i < n; i++)
+                slot[i] = list[i];
+            slot[n] = 0;
+            prefixes[prefix_count++] = slot;
+        }
+        list += n + (list[n] == ':');
+    }
+}
+
 /* Hooks can run before constructors (ASan opens files during its own start-up),
  * so every hook initialises on demand. */
 static void shim_init(void) {
@@ -313,6 +358,7 @@ static void shim_init(void) {
         forkserver_ctl = atoi(ctl);
         forkserver_status = atoi(status);
     }
+    load_prefixes(getenv("STUBLOOP_PREFIXES"));
     fuzz_device = getenv("STUBLOOP_FUZZ_DEVICE");
     desock_enabled = have_input && !fuzz_device;
 }
@@ -355,13 +401,12 @@ static void forkserver_enter(void) {
 static int is_virtual(const char *path) {
     static const char *const host_devices[] = {"/dev/null", "/dev/zero", "/dev/urandom",
                                                "/dev/random", "/dev/tty"};
-    static const char *const prefixes[] = {"/dev/", "/proc/", "/sys/", "/etc/fw/", "/var/fw/"};
     if (!root_dir || !path)
         return 0;
     for (size_t i = 0; i < sizeof host_devices / sizeof *host_devices; i++)
         if (sl_eq(path, host_devices[i]))
             return 0;
-    for (size_t i = 0; i < sizeof prefixes / sizeof *prefixes; i++)
+    for (int i = 0; i < prefix_count; i++)
         if (sl_starts(path, prefixes[i]))
             return 1;
     return 0;
@@ -438,10 +483,10 @@ INTERPOSE(fopen);
 HOOK(int, stat, const char *restrict path, struct stat *restrict st) {
     shim_init();
     if (!is_virtual(path))
-        return REAL(stat)(path, st);
+        return REAL_STAT(path, st);
     char buf[512];
     const char *real_path = sandbox_path(path, buf, sizeof buf);
-    int rc = real_path ? REAL(stat)(real_path, st) : -1;
+    int rc = real_path ? REAL_STAT(real_path, st) : -1;
     int saved = errno;
     trace_fs("stat", path, rc == 0, 0);
     errno = saved;
@@ -526,7 +571,7 @@ HOOK(ssize_t, read, int fd, void *buf, size_t count) {
 }
 INTERPOSE(read);
 
-HOOK(int, ioctl, int fd, unsigned long request, ...) {
+HOOK(int, ioctl, int fd, ioctl_request request, ...) {
     shim_init();
     va_list ap;
     va_start(ap, request);
@@ -536,8 +581,8 @@ HOOK(int, ioctl, int fd, unsigned long request, ...) {
     if (!dev)
         return REAL(ioctl)(fd, request, arg);
     char source[128];
-    snprintf(source, sizeof source, "ioctl:%s:%lx", dev->path, request);
-    const struct byte_template *t = find_template(dev->path, request);
+    snprintf(source, sizeof source, "ioctl:%s:%lx", dev->path, (unsigned long)(unsigned)request);
+    const struct byte_template *t = find_template(dev->path, (unsigned long)(unsigned)request);
     if (!t) {
         trace2("ioctl_miss", source, NULL);
         errno = ENOTTY;
@@ -647,6 +692,23 @@ static int forward_vsscanf(const char *symbol, vsscanf_fn *cache, const char *in
 VSSCANF_HOOK(sl_vsscanf, "vsscanf")
 VSSCANF_HOOK(sl_isoc99_vsscanf, "__isoc99_vsscanf")
 VSSCANF_HOOK(sl_isoc23_vsscanf, "__isoc23_vsscanf")
+
+/* Without ASan nothing forwards sscanf to a hooked v-form: libc calls its own
+ * vsscanf internally. The variadic entry points are hooked as well and forward
+ * to the matching v-form, so each call is noted once. */
+#define SSCANF_HOOK(cname, symbol, vsymbol)                                             \
+    int cname(const char *input, const char *format, ...) __asm__(symbol);               \
+    int cname(const char *input, const char *format, ...) {                              \
+        static vsscanf_fn real_fn;                                                      \
+        va_list ap;                                                                     \
+        va_start(ap, format);                                                           \
+        int rc = forward_vsscanf(vsymbol, &real_fn, input, format, ap);                  \
+        va_end(ap);                                                                     \
+        return rc;                                                                      \
+    }
+SSCANF_HOOK(sl_sscanf, "sscanf", "vsscanf")
+SSCANF_HOOK(sl_isoc99_sscanf, "__isoc99_sscanf", "__isoc99_vsscanf")
+SSCANF_HOOK(sl_isoc23_sscanf, "__isoc23_sscanf", "__isoc23_vsscanf")
 #endif
 
 /* --- Network: binds are forced to an ephemeral loopback port. --- */
