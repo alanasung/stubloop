@@ -53,10 +53,8 @@ jobs:
       - name: ARM cross toolchain and qemu-user
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
-          sudo apt-get install -y --no-install-recommends qemu-user-static || sudo apt-get install -y --no-install-recommends qemu-user
-          ls -l /usr/bin/qemu-arm*
-          qemu-arm-static --version || qemu-arm --version
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross qemu-user
+          qemu-arm --version
       - name: Loop on native and on emulated ARM builds
         run: make emulated
       - uses: actions/upload-artifact@v4
@@ -77,9 +75,9 @@ jobs:
       - name: ARM cross compiler, qemu-user, bubblewrap, squashfs-tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf bubblewrap squashfs-tools
-          sudo apt-get install -y --no-install-recommends qemu-user-static || sudo apt-get install -y --no-install-recommends qemu-user
-          file -L /usr/bin/qemu-arm*
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf bubblewrap squashfs-tools qemu-user
+          # The container has no host libraries, so qemu-arm must be statically linked.
+          file -L /usr/bin/qemu-arm | grep -q "static" 
           # Unprivileged user namespaces for the container; Ubuntu restricts them by default.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: SquashFS extraction against mksquashfs

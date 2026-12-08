@@ -109,6 +109,9 @@ class FirmwarePlatform(Platform):
     qemu: Path = Path()
     shim: Path = Path()
     work: Path = Path()
+    # The host's null and random devices, a fresh /proc and a tmpfs on /tmp, as the
+    # device has after boot. Without them /dev is empty and /tmp read-only.
+    runtime_mounts: bool = True
 
     @property
     def preload(self) -> str:
@@ -122,10 +125,13 @@ class FirmwarePlatform(Platform):
         return str(TOOL_DIR / "work" / path.resolve().relative_to(self.work.resolve()))
 
     def command(self, binary: Path, args: tuple[str, ...]) -> list[str]:
-        devices = [arg for device in HOST_DEVICES for arg in ("--dev-bind", device, device)]
+        if self.runtime_mounts:
+            mounts = [arg for device in HOST_DEVICES for arg in ("--dev-bind", device, device)]
+            mounts += ["--proc", "/proc", "--tmpfs", "/tmp"]
+        else:
+            mounts = ["--tmpfs", "/dev", "--remount-ro", "/dev"]
         return ["bwrap", "--unshare-user", "--unshare-pid", "--uid", "0", "--gid", "0",
-                "--die-with-parent", "--ro-bind", str(self.rootfs), "/", *devices,
-                "--proc", "/proc", "--tmpfs", "/tmp",
+                "--die-with-parent", "--ro-bind", str(self.rootfs), "/", *mounts,
                 "--bind", str(self.work), str(TOOL_DIR / "work"),
                 "--ro-bind", str(self.qemu), str(TOOL_DIR / "qemu"),
                 "--ro-bind", str(self.shim), self.preload,
@@ -139,14 +145,31 @@ class FirmwarePlatform(Platform):
 
 
 def render(results: dict) -> str:
-    lines = ["| Service | Un-rehosted | Auto | Iterations | Serving | Answered probe | Stubs | Seconds |",
-             "|---|---:|---:|---:|---|---|---:|---:|"]
-    for name, r in results["services"].items():
-        auto = r["auto"]
-        lines.append(f"| {name} | {r['unrehosted']['score']:.1f} | {auto['score']:.1f} "
-                     f"| {r['iterations']} | {'yes' if auto['serving'] else 'no'} "
-                     f"| {'yes' if auto['handled'] else 'no'} | {r['stubs']} | {r['seconds']:.1f} |")
+    lines = ["| Service | Runtime mounts | Un-rehosted | Auto | Iterations | Serving | Answered probe "
+             "| Stubs | Seconds |", "|---|---|---:|---:|---:|---|---|---:|---:|"]
+    for name, conditions in results["services"].items():
+        for condition, r in conditions.items():
+            auto = r["auto"]
+            lines.append(f"| {name} | {condition} | {r['unrehosted']['score']:.1f} | {auto['score']:.1f} "
+                         f"| {r['iterations']} | {'yes' if auto['serving'] else 'no'} "
+                         f"| {'yes' if auto['handled'] else 'no'} | {r['stubs']} | {r['seconds']:.1f} |")
     return "\n".join(lines) + "\n"
+
+
+def measure(service: Service, platform_: FirmwarePlatform, work: Path) -> dict:
+    baseline = observe(service, Plan(), work / "baseline", platform=platform_)
+    started = time.monotonic()
+    result = rehost(service, work, DEFAULT_TARGET, platform=platform_)
+    print(f"{platform_.name} {service.name}: {result.best.score:.1f} in {len(result.iterations)} "
+          "iterations", flush=True)
+    return {
+        "unrehosted": score(baseline.observation).to_json(),
+        "auto": {**result.best.to_json(), "serving": result.best.serving > 0,
+                 "handled": result.best.handled > 0},
+        "iterations": len(result.iterations), "seconds": round(time.monotonic() - started, 2),
+        "stubs": result.plan.stub_count(), "plan": result.plan.to_json(),
+        "history": [i.to_json() for i in result.iterations],
+    }
 
 
 def main() -> None:
@@ -165,23 +188,16 @@ def main() -> None:
     if args.out.exists():
         shutil.rmtree(args.out)
     work = rootfs / str(TOOL_DIR / "work").lstrip("/")
-    platform_ = FirmwarePlatform("openwrt-armhf", rootfs, asan=False, rootfs=rootfs.resolve(),
-                                 qemu=args.qemu.resolve(), shim=args.shim.resolve(), work=work)
+    platforms = {
+        label: FirmwarePlatform(f"openwrt-armhf-{label}", rootfs, asan=False, rootfs=rootfs.resolve(),
+                                qemu=args.qemu.resolve(), shim=args.shim.resolve(), work=work,
+                                runtime_mounts=label == "yes")
+        for label in ("no", "yes")}
     results = {"image": IMAGE, "sha256": IMAGE_SHA256, "extraction": extraction,
                "mount_points_added": added, "services": {}}
     for name, (_, service) in SERVICES.items():
-        baseline = observe(service, Plan(), work / name / "baseline", platform=platform_)
-        started = time.monotonic()
-        result = rehost(service, work / name, DEFAULT_TARGET, platform=platform_)
-        results["services"][name] = {
-            "unrehosted": score(baseline.observation).to_json(),
-            "auto": {**result.best.to_json(), "serving": result.best.serving > 0,
-                     "handled": result.best.handled > 0},
-            "iterations": len(result.iterations), "seconds": round(time.monotonic() - started, 2),
-            "stubs": result.plan.stub_count(), "plan": result.plan.to_json(),
-            "history": [i.to_json() for i in result.iterations],
-        }
-        print(f"{name}: {result.best.score:.1f} in {len(result.iterations)} iterations", flush=True)
+        results["services"][name] = {label: measure(service, platform_, work / label / name)
+                                     for label, platform_ in platforms.items()}
     args.out.mkdir(parents=True)
     (args.out / "results.json").write_text(json.dumps(results, indent=2) + "\n")
     table = render(results)

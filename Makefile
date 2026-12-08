@@ -20,6 +20,8 @@ ifneq ($(CROSS),)
   UNAME := Linux
   ASAN := 0
   CC := clang --target=$(CROSS) $(CROSS_ARCH_FLAGS)
+  # covrt.c defines every coverage callback; there is no clang runtime for the target.
+  COV_LINK := -fno-sanitize-link-runtime
 endif
 
 ifeq ($(UNAME),Darwin)
@@ -40,7 +42,7 @@ TARGET_CFLAGS := $(BASE_CFLAGS) -fno-builtin -U_FORTIFY_SOURCE -fno-omit-frame-p
 ifeq ($(ASAN),1)
   TARGET_CFLAGS += -fsanitize=address
 endif
-COV_CFLAGS := -fsanitize-coverage=trace-pc-guard,trace-cmp
+COV_CFLAGS := -fsanitize-coverage=trace-pc-guard,trace-cmp $(COV_LINK)
 
 NVRAM_LIB := $(BUILD)/lib/libfwnvram.$(DYLIB_EXT)
 SHIM_LIB := $(BUILD)/lib/libstubshim.$(DYLIB_EXT)
