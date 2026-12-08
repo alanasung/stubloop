@@ -67,3 +67,30 @@ jobs:
           path: |
             build/emulated/results.json
             build/emulated/table.md
+
+  firmware-arm:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ARM cross compiler, qemu-user, bubblewrap, squashfs-tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf bubblewrap squashfs-tools
+          sudo apt-get install -y --no-install-recommends qemu-user-static || sudo apt-get install -y --no-install-recommends qemu-user
+          file -L /usr/bin/qemu-arm*
+          # Unprivileged user namespaces for the container; Ubuntu restricts them by default.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: SquashFS extraction against mksquashfs
+        run: make all && .venv/bin/python -m pytest -q tests/test_firmware.py
+      - name: Extract the image and rehost two of its services
+        run: make firmware
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firmware-arm
+          path: |
+            build/firmware/results/

@@ -48,7 +48,7 @@ TARGETS := $(SERVICES:%=$(BUILD)/bin/%)
 CMPLOG_TARGETS := $(SERVICES:%=$(BUILD)/cmplog/%)
 SUPPORT_OBJS := $(BUILD)/obj/covrt.o $(BUILD)/obj/fw_util.o
 
-.PHONY: all binaries test eval eval-quick emulated clean
+.PHONY: all binaries test eval eval-quick emulated firmware clean
 all: binaries $(VENV)/.stamp
 binaries: $(SHIM_LIB) $(TARGETS) $(CMPLOG_TARGETS) $(BUILD)/bin/shimprobe
 
@@ -103,6 +103,31 @@ emulated: all
 	$(MAKE) binaries BUILD=$(BUILD)/armhf CROSS=arm-linux-gnueabihf
 	$(PY) -m stubloop.emulated --native $(BUILD)/plain --emulated $(BUILD)/armhf \
 		--sysroot /usr/arm-linux-gnueabihf --out $(BUILD)/emulated
+
+# Linux only: extract an OpenWrt image and run the loop on two of its services
+# under qemu-user in a bubblewrap container. The interposer is built against musl
+# headers with the arm-linux-gnueabihf gcc, since the image's C library is musl.
+MUSL_VERSION := 1.2.5
+MUSL_SHA256 := a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4
+MUSL_DIR := $(BUILD)/musl
+FW_CC := arm-linux-gnueabihf-gcc
+QEMU_ARM := $(firstword $(wildcard /usr/bin/qemu-arm-static /usr/bin/qemu-arm))
+
+$(MUSL_DIR)/include/stdio.h:
+	@mkdir -p $(MUSL_DIR)/src
+	curl -fsSL -o $(MUSL_DIR)/musl.tar.gz https://musl.libc.org/releases/musl-$(MUSL_VERSION).tar.gz
+	echo "$(MUSL_SHA256)  $(MUSL_DIR)/musl.tar.gz" | sha256sum -c -
+	tar xzf $(MUSL_DIR)/musl.tar.gz -C $(MUSL_DIR)/src
+	$(MAKE) -C $(MUSL_DIR)/src/musl-$(MUSL_VERSION) ARCH=arm prefix=$(abspath $(MUSL_DIR)) install-headers
+
+$(BUILD)/firmware/libstubshim.so: shim/stubshim.c corpus/include/fw.h $(MUSL_DIR)/include/stdio.h
+	@mkdir -p $(@D)
+	$(FW_CC) -nostdinc -isystem $(MUSL_DIR)/include -std=c11 -g -O1 -Wall -Wextra -Icorpus/include \
+		-fPIC -shared -nostdlib -fno-stack-protector -U_FORTIFY_SOURCE $< -o $@ -lgcc
+
+firmware: all $(BUILD)/firmware/libstubshim.so
+	$(PY) -m stubloop.firmware --dir $(BUILD)/firmware --shim $(BUILD)/firmware/libstubshim.so \
+		--qemu $(QEMU_ARM) --out $(BUILD)/firmware/results
 
 clean:
 	rm -rf $(BUILD) results/work
