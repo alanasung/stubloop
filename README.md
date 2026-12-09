@@ -1,8 +1,10 @@
 # stubloop
 
 A small closed-loop rehosting tool for user-space embedded services, built around a
-quantitative rehosting-health score. The corpus is five synthetic C daemons written for this
-project. **Results describe that corpus only and do not imply performance on real firmware.**
+quantitative rehosting-health score. The main corpus is five synthetic C daemons written for this
+project, run natively and as 32-bit ARM builds under qemu-user. Two stock services from a public
+OpenWrt release image are also rehosted under qemu-user, for health measurement only. **Fuzzing
+results describe the synthetic corpus only and do not imply performance on real firmware.**
 
 ## Problem
 
@@ -46,6 +48,18 @@ crashing" is a weak signal of whether a rehosted service is usable for security 
    no network traffic leaves the process. It compares three configurations with equal execution budgets: no stubs, stubs synthesized by
    the loop, and a hand-written stub set (`stubloop/manual.py`). The corpus has 13 planted
    memory-safety bugs. Crash inputs are reproducers only.
+5. **Foreign-architecture runs** (`stubloop/emulated.py`). The same sources are cross-compiled for
+   32-bit ARM (`armv7-a`, hard float, glibc) and run under `qemu-arm` with `-L` pointing at the ARM
+   libraries. The interposer is cross-compiled too and handed to the guest's dynamic linker with
+   `qemu-arm -E LD_PRELOAD=...`. A native build without ASan is the comparison.
+6. **A real root filesystem** (`stubloop/squashfs.py`, `stubloop/firmware.py`). An OpenWrt release
+   image is downloaded from a pinned URL and checked against its SHA-256. The SquashFS 4.0 root
+   filesystem is located by its superblock, carved out and extracted by a reader in this repo
+   (gzip, LZMA and xz; unsafe names rejected, no device nodes created). Each service then runs
+   from the extracted tree through `qemu-arm` inside a bubblewrap container (user namespace, root
+   mounted read-only, uid 0 inside). The image's C library is musl, so the interposer is rebuilt
+   against musl headers; for these runs `/tmp` and `/var` are virtual too, so each run gets its own
+   runtime tree. The services are only started and sent one benign request; they are not fuzzed.
 
 ## How to run
 
@@ -57,6 +71,17 @@ make test        # build everything and run the test suite
 make eval        # full evaluation; rewrites results/ and the tables below
 make eval-quick  # 1 trial of 300 executions per cell, written to build/eval-quick/
 ```
+
+Linux only (these run in CI on `ubuntu-latest`):
+
+```sh
+make emulated    # loop on native and qemu-user ARM builds; needs gcc-arm-linux-gnueabihf, qemu-user
+make firmware    # download, extract and rehost the OpenWrt services; also needs bubblewrap and
+                 # unprivileged user namespaces (sysctl kernel.apparmor_restrict_unprivileged_userns=0)
+```
+
+`make firmware` downloads about 9 MB (the image and the musl source) into `build/`; nothing is
+committed.
 
 Outputs: `results/results.json`, `results/health_per_iteration.png`, `results/fuzz_comparison.png`,
 synthesized plans in `results/plans/`, and crash reproducers in `results/crashes/`.
@@ -87,7 +112,7 @@ Fuzzing (3 trials of 1200 executions per cell). Each cell: planted bugs found in
 
 Bug ids found by auto: [101, 102, 103, 201, 202, 301, 302, 401, 502]; by manual stubs: [101, 102, 103, 201, 202, 301, 302, 401]; by neither within this budget: [203, 303, 402, 501].
 Bug ids the known reproducer triggers under each configuration (reachability, independent of the fuzzer): un-rehosted []; auto [101, 102, 103, 201, 202, 203, 301, 302, 303, 401, 402, 501, 502]; manual stubs [101, 102, 103, 201, 202, 203, 301, 302, 303, 401, 402, 501].
-Saved crash inputs that re-triggered the same bug on replay: 17 of 17. Crashes not attributed to a planted bug: 0. Total evaluation time: 1220 s.
+Saved crash inputs that re-triggered the same bug on replay: 17 of 17. Crashes not attributed to a planted bug: 0. Total evaluation time: 852 s.
 <!-- results:end -->
 
 ![Health score per iteration](results/health_per_iteration.png)
@@ -122,7 +147,59 @@ Reading these results:
   (26 to 32 of 48) and `upgraded` (10 to 17 of 26).
 - The loop is slower: each iteration now runs the service twice (once for comparison feedback, once
   for health), and boundary searches add iterations, for example 25 on `upgraded` instead of 8.
-  The evaluation took 1220 s instead of 780 s, on a machine that was also running other work.
+  The second-round evaluation took 1220 s instead of 780 s, on a machine that was also running
+  other work.
+- The tables above were re-run after the health probe was changed to read each reply to the end
+  (see the emulation results below). Every number in them is unchanged; only the total time
+  differs (852 s, on an otherwise idle machine).
+
+### Native versus ARM under qemu-user
+
+GitHub Actions run 48141650901, job `emulated-arm` (Ubuntu 26.04 x86_64, Ubuntu clang 21.1.8,
+qemu-arm 10.2.1), both builds without ASan, 3 trials each. These come from different builds than
+the macOS ASan table above, so small differences between the two tables are expected.
+
+| Service | Health, native | Health, ARM under qemu | Iterations, both | Median loop time native / qemu (s) |
+|---|---:|---:|---:|---|
+| httpcfgd | 78.57 (all 3) | 78.57 (all 3) | 20 | 1.6 / 2.5 |
+| nvramd | 83.04 | 83.04 | 7 | 0.4 / 0.7 |
+| sensord | 76.0 | 76.0 | 24 | 8.5 / 11.3 |
+| upgraded | 83.2 | 83.2 | 25 | 3.3 / 4.4 |
+| eepromd | 86.8 | 86.8 | 7 | 0.4 / 0.7 |
+
+- Health and iteration counts were identical in all six runs of each service, and in this run the
+  learned plans were too. In the previous run (48125474416) `sensord`'s plans differed between
+  trials in the fill pattern of `/dev/sensor0`, on both platforms, with the same health.
+- Emulation made each loop 1.3 to 1.8 times slower.
+- Emulation exposed a fault in the measurement. Before the probe was fixed, `nvramd` scored 59.13
+  under qemu in 3 of 3 trials against 83.04 natively (run 48120192275): the probe closed after the
+  first reply, and the slower emulated daemon was killed by SIGPIPE writing later replies. The probe
+  now reads until the service closes. A single earlier trial had scored 83.04, so one trial would
+  have hidden this.
+
+### Services from an OpenWrt image
+
+Run 48141650901, job `firmware-arm`. Image: OpenWrt 25.12.6, ipq40xx, GL.iNet GL-B1300 sysupgrade
+file (8,127,013 bytes). The SquashFS starts at byte 3,452,360 and is 4,550,988 bytes (xz, 256 KiB
+blocks, 1,216 inodes); extraction gave 868 files (14,968,011 bytes), 128 directories and 219 symbolic
+links, and skipped one device node (`/dev/console`). Release binaries carry no coverage
+instrumentation, so the coverage term is 0 and the highest attainable score is 70.
+
+| Service | Runtime mounts | Un-rehosted | Auto | Iterations | Serving | Answered probe | Stubs |
+|---|---|---:|---:|---:|---|---|---:|
+| dropbear | with / without | 60.0 | 70.0 | 2 | yes | yes | 9 |
+| uhttpd | with / without | 60.0 | 60.0 | 1 | yes | yes | 0 |
+
+- Both services served and answered the benign probe (`dropbear`'s SSH banner, `uhttpd`'s `200` for
+  `/`) before the loop changed anything. The loop added `/var/run` and eight `/proc` files that
+  `dropbear` reads, which is all of its gain (hardware-clean 0 to 10). `uhttpd` touched no virtual
+  path, so it earns no hardware-clean points.
+- "Runtime mounts" are the host's null and random devices, a fresh `/proc` and a tmpfs on `/tmp`.
+  They made no difference for these two services: `dropbear` uses `getrandom`, and the interposer
+  already gives each run its own `/tmp` and `/var`.
+- These two were chosen because they are simple. Services that need `ubus`, `procd` or
+  configuration generated by init scripts were not tried; they are where this approach is expected
+  to struggle.
 
 ## What was verified where
 
@@ -132,6 +209,9 @@ Reading these results:
 | Build and `make test` (95 tests) | GitHub Actions `macos-latest` (Darwin 25.6, arm64, Apple clang 21.0) | Passing in CI |
 | Build and `make test` (95 tests), Linux `LD_PRELOAD` path | GitHub Actions `ubuntu-latest` (x86_64, Ubuntu clang 21.1) | Passing in CI |
 | Reduced evaluation (`make eval-quick`, 1 trial of 300 executions) | GitHub Actions `ubuntu-latest` | Runs to completion; results uploaded as a CI artifact, not used in the tables above |
+| Loop on ARM builds under qemu-user, 3 trials, against native | GitHub Actions `ubuntu-latest` (`emulated-arm`) | Run; tables above |
+| SquashFS reader against `mksquashfs` (gzip, xz) | GitHub Actions `ubuntu-latest` (`firmware-arm`) | Passing in CI; skipped on macOS |
+| OpenWrt extraction and rehosting under qemu-user | GitHub Actions `ubuntu-latest` (`firmware-arm`) | Run; table above |
 | Docker container workflow | none | Not provided |
 
 Two portability problems only showed up in CI, and both are fixed:
@@ -188,3 +268,11 @@ services (an IPC bus, a configuration daemon) has to have them stubbed or starte
 - The health weights and the target of 80 are design choices, not validated against an external
   measure of rehosting quality.
 - Planted-bug attribution uses source markers that real targets do not have.
+- Emulation is user-mode only: system calls reach the host kernel, so `/proc`, `/sys` and device
+  drivers are the host's unless the interposer virtualises them. One ISA (32-bit ARM, little-endian)
+  was tested; big-endian MIPS, the other common router class, was not, because Ubuntu 26.04 has no
+  MIPS cross toolchain. Planted bugs were not checked under emulation (those builds have no ASan).
+- The OpenWrt part covers two simple services from one image, health only. The SquashFS reader
+  handles version 4.0 with gzip, LZMA or xz; not LZO, LZ4, zstd, extended attributes, or other
+  filesystems (JFFS2, UBIFS, CPIO). Init scripts and UCI configuration are not replayed, and a
+  service that starts other programs would need `binfmt_misc` for qemu to follow it.

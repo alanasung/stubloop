@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_utc": "2026-12-06T17:40:11Z",
+    "generated_utc": "2026-12-09T17:15:43Z",
     "os": "Darwin 24.6.0 arm64",
     "compiler": "Apple clang version 14.0.3 (clang-1403.0.22.14.1)",
     "python": "3.14.6",
@@ -9,7 +9,7 @@
     "trials": 3,
     "execs_per_campaign": 1200,
     "jobs": 8,
-    "eval_seconds": 1219.8
+    "eval_seconds": 851.5
   },
   "rehosting": {
     "httpcfgd": {
@@ -34,7 +34,7 @@
         },
         "reached_target": false,
         "iterations": 20,
-        "seconds": 8.21,
+        "seconds": 2.13,
         "stubs": 8,
         "history": [
           {
@@ -335,7 +335,7 @@
         },
         "reached_target": true,
         "iterations": 7,
-        "seconds": 2.57,
+        "seconds": 0.65,
         "stubs": 2,
         "history": [
           {
@@ -463,7 +463,7 @@
         },
         "reached_target": false,
         "iterations": 24,
-        "seconds": 15.95,
+        "seconds": 10.31,
         "stubs": 5,
         "history": [
           {
@@ -813,7 +813,7 @@
         },
         "reached_target": true,
         "iterations": 25,
-        "seconds": 11.02,
+        "seconds": 6.19,
         "stubs": 3,
         "history": [
           {
@@ -1177,7 +1177,7 @@
         },
         "reached_target": true,
         "iterations": 7,
-        "seconds": 2.64,
+        "seconds": 0.94,
         "stubs": 3,
         "history": [
           {
@@ -1311,7 +1311,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 248.89,
+            "seconds": 133.67,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1324,7 +1324,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 248.94,
+            "seconds": 134.95,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1337,7 +1337,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 246.86,
+            "seconds": 133.97,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -1366,7 +1366,7 @@
             "crashes": 18,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 153.42,
+            "seconds": 98.93,
             "bugs_found": [
               101,
               102,
@@ -1387,7 +1387,7 @@
             "crashes": 23,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 150.18,
+            "seconds": 98.43,
             "bugs_found": [
               101,
               102,
@@ -1408,7 +1408,7 @@
             "crashes": 11,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 149.41,
+            "seconds": 99.15,
             "bugs_found": [
               101,
               102,
@@ -1445,7 +1445,7 @@
             "crashes": 18,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 149.14,
+            "seconds": 99.12,
             "bugs_found": [
               101,
               102
@@ -1464,7 +1464,7 @@
             "crashes": 14,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 149.8,
+            "seconds": 98.79,
             "bugs_found": [
               101,
               103
@@ -1483,7 +1483,7 @@
             "crashes": 17,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 162.45,
+            "seconds": 92.59,
             "bugs_found": [
               101,
               102,
@@ -1524,7 +1524,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 257.57,
+            "seconds": 132.83,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1537,7 +1537,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 259.94,
+            "seconds": 132.98,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1550,7 +1550,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 259.66,
+            "seconds": 133.34,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -1578,7 +1578,7 @@
             "crashes": 10,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 161.74,
+            "seconds": 93.45,
             "bugs_found": [
               201,
               202
@@ -1597,7 +1597,7 @@
             "crashes": 30,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 158.55,
+            "seconds": 100.52,
             "bugs_found": [
               201,
               202
@@ -1616,7 +1616,7 @@
             "crashes": 30,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 157.17,
+            "seconds": 99.98,
             "bugs_found": [
               201,
               202
@@ -1650,7 +1650,7 @@
             "crashes": 13,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 158.21,
+            "seconds": 100.49,
             "bugs_found": [
               201,
               202
@@ -1669,7 +1669,7 @@
             "crashes": 3,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 156.34,
+            "seconds": 102.08,
             "bugs_found": [
               201,
               202
@@ -1688,7 +1688,7 @@
             "crashes": 7,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 156.13,
+            "seconds": 104.07,
             "bugs_found": [
               201,
               202
@@ -1727,7 +1727,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 255.13,
+            "seconds": 159.72,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1740,7 +1740,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 254.75,
+            "seconds": 158.63,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1753,7 +1753,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 258.07,
+            "seconds": 157.32,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -1781,7 +1781,7 @@
             "crashes": 9,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 163.84,
+            "seconds": 115.53,
             "bugs_found": [
               301
             ],
@@ -1798,7 +1798,7 @@
             "crashes": 16,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 163.72,
+            "seconds": 115.71,
             "bugs_found": [
               301
             ],
@@ -1815,7 +1815,7 @@
             "crashes": 5,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 163.48,
+            "seconds": 116.36,
             "bugs_found": [
               301,
               302
@@ -1849,7 +1849,7 @@
             "crashes": 8,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 161.5,
+            "seconds": 127.33,
             "bugs_found": [
               301,
               302
@@ -1868,7 +1868,7 @@
             "crashes": 4,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 161.5,
+            "seconds": 124.1,
             "bugs_found": [
               301
             ],
@@ -1885,7 +1885,7 @@
             "crashes": 10,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 161.47,
+            "seconds": 125.22,
             "bugs_found": [
               301,
               302
@@ -1923,7 +1923,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 256.92,
+            "seconds": 163.61,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1936,7 +1936,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 253.04,
+            "seconds": 164.44,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -1949,7 +1949,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 258.08,
+            "seconds": 164.55,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -1976,7 +1976,7 @@
             "crashes": 2,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 166.26,
+            "seconds": 121.66,
             "bugs_found": [
               401
             ],
@@ -1993,7 +1993,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 164.68,
+            "seconds": 120.13,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -2006,7 +2006,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 165.33,
+            "seconds": 121.15,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -2033,7 +2033,7 @@
             "crashes": 1,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 163.53,
+            "seconds": 121.04,
             "bugs_found": [
               401
             ],
@@ -2050,7 +2050,7 @@
             "crashes": 3,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 158.44,
+            "seconds": 131.03,
             "bugs_found": [
               401
             ],
@@ -2067,7 +2067,7 @@
             "crashes": 2,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 160.26,
+            "seconds": 137.75,
             "bugs_found": [
               401
             ],
@@ -2103,7 +2103,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 253.55,
+            "seconds": 191.47,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -2116,7 +2116,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 253.39,
+            "seconds": 190.53,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -2129,7 +2129,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 256.07,
+            "seconds": 189.28,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -2156,7 +2156,7 @@
             "crashes": 2,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 160.41,
+            "seconds": 144.16,
             "bugs_found": [
               502
             ],
@@ -2173,7 +2173,7 @@
             "crashes": 3,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 161.61,
+            "seconds": 144.54,
             "bugs_found": [
               502
             ],
@@ -2190,7 +2190,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 169.09,
+            "seconds": 144.95,
             "bugs_found": [],
             "first_found_exec": {}
           }
@@ -2215,7 +2215,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 168.31,
+            "seconds": 136.81,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -2228,7 +2228,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 165.55,
+            "seconds": 131.34,
             "bugs_found": [],
             "first_found_exec": {}
           },
@@ -2241,7 +2241,7 @@
             "crashes": 0,
             "unattributed_crashes": 0,
             "timeouts": 0,
-            "seconds": 167.37,
+            "seconds": 126.81,
             "bugs_found": [],
             "first_found_exec": {}
           }
