@@ -89,7 +89,7 @@ $(BUILD)/bin/shimprobe: tests/shimprobe.c corpus/include/fw.h $(SUPPORT_OBJS) $(
 	$(CC) $(TARGET_CFLAGS) $(COV_CFLAGS) $< $(SUPPORT_OBJS) -o $@ -L$(BUILD)/lib -lfwnvram $(TARGET_RPATH)
 
 test: all
-	$(PY) -m pytest -q tests
+	$(PY) -m pytest -q -o faulthandler_timeout=300 tests
 
 eval: all
 	$(PY) -m stubloop.evaluate
